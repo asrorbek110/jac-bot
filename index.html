@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Farg'ona - Quva JAC</title>
+  <script src="https://telegram.org"></script>
+  <link rel="stylesheet" href="https://unpkg.com" />
+  <script src="https://unpkg.com"></script>
+  <style>
+    body, html { margin: 0; padding: 0; height: 100%; font-family: sans-serif; }
+    #map { height: 100%; width: 100%; }
+    #nearest-box {
+      position: fixed; bottom: 15px; left: 15px; right: 15px;
+      background: #ffffff; padding: 15px; border-radius: 14px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 1000;
+      text-align: center; font-size: 16px;
+    }
+    .btn-call {
+      display: inline-block; margin-top: 8px; padding: 9px 18px;
+      background: #28a745; color: #fff; text-decoration: none;
+      border-radius: 8px; font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+<div id="map"></div>
+<div id="nearest-box">Joylashuvingiz aniqlanmoqda...</div>
+
+<script>
+  const tg = window.Telegram.WebApp;
+  tg.expand();
+
+  const map = L.map('map').setView([40.44, 71.91], 11);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap'
+  }).addTo(map);
+
+  const ROUTE_POINTS = [
+    [40.386, 71.786],
+    [40.415, 71.845],
+    [40.455, 71.920],
+    [40.495, 72.005],
+    [40.522, 72.072]
+  ];
+
+  let userLat = null, userLng = null;
+  let userMarker = null;
+  let busMarkers = {};
+
+  const busIcon = L.divIcon({
+    html: '<div style="font-size:28px;">🚐</div>',
+    className: '', iconSize:, iconAnchor: [15, 15]
+  });
+
+  if (navigator.geolocation) {
+    navigator.geolocation.watchPosition(pos => {
+      userLat = pos.coords.latitude;
+      userLng = pos.coords.longitude;
+      if (!userMarker) {
+        userMarker = L.marker([userLat, userLng]).addTo(map).bindPopup("Siz shu yerdasiz");
+        map.setView([userLat, userLng], 13);
+      } else {
+        userMarker.setLatLng([userLat, userLng]);
+      }
+      updateBuses();
+    }, () => {
+      document.getElementById('nearest-box').innerHTML = "⚠️ GPS ruxsatini yoqing!";
+    }, { enableHighAccuracy: true });
+  }
+
+  function getDistanceKm(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  }
+
+  function isOnRoute(lat, lng) {
+    const minDist = Math.min(...ROUTE_POINTS.map(p => getDistanceKm(lat, lng, p[0], p[1])));
+    return minDist <= 3.5;
+  }
+
+  function calcMinutes(lat1, lon1, lat2, lon2) {
+    const roadKm = getDistanceKm(lat1, lon1, lat2, lon2) * 1.25;
+    return Math.max(1, Math.round((roadKm / 50) * 60));
+  }
+
+  async function updateBuses() {
+    try {
+      const res = await fetch('/api/buses');
+      const buses = await res.json();
+      const activeIds = new Set();
+      let nearest = null;
+
+      buses.forEach(b => {
+        if ((Date.now() - b.lastTime > 600000) || !isOnRoute(b.lat, b.lng)) return;
+
+        activeIds.add(String(b.id));
+        const mins = (userLat && userLng) ? calcMinutes(userLat, userLng, b.lat, b.lng) : "?";
+        const phoneHtml = b.phone ? `<br>📞 <a href="tel:${b.phone}">${b.phone}</a>` : "";
+
+        const popupHtml = `
+          <b>🚐 ${b.name}</b>${phoneHtml}<br>
+          ⏱ Yetib kelishi: <b>~${mins} daqiqa</b>
+        `;
+
+        if (busMarkers[b.id]) {
+          busMarkers[b.id].setLatLng([b.lat, b.lng]).setPopupContent(popupHtml);
+        } else {
+          busMarkers[b.id] = L.marker([b.lat, b.lng], { icon: busIcon }).addTo(map).bindPopup(popupHtml);
+        }
+
+        if (mins !== "?" && (!nearest || mins < nearest.mins)) {
+          nearest = { ...b, mins };
+        }
+      });
+
+      Object.keys(busMarkers).forEach(id => {
+        if (!activeIds.has(id)) {
+          map.removeLayer(busMarkers[id]);
+          delete busMarkers[id];
+        }
+      });
+
+      const box = document.getElementById('nearest-box');
+      if (nearest) {
+        const callBtn = nearest.phone ? `<br><a class="btn-call" href="tel:${nearest.phone}">📞 Qo'ng'iroq qilish (${nearest.phone})</a>` : "";
+        box.innerHTML = `
+          <div style="color:#555; font-size:13px;">Sizga eng yaqini:</div>
+          <b>🚐 ${nearest.name}</b> — <b>~${nearest.mins} daqiqada</b> keladi${callBtn}
+        `;
+      } else {
+        box.innerHTML = "Hozircha liniyada faol mikroavtobuslar yo'q";
+      }
+    } catch (e) { console.error(e); }
+  }
+
+  setInterval(updateBuses, 5000);
+  updateBuses();
+</script>
+</body>
+</html>
