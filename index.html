@@ -26,7 +26,7 @@
 <body>
 
 <div id="map"></div>
-<div id="nearest-box">Joylashuvingiz aniqlanmoqda...</div>
+<div id="nearest-box">Mashinalar yuklanmoqda...</div>
 
 <script>
   const tg = window.Telegram.WebApp;
@@ -37,6 +37,7 @@
     attribution: '© OpenStreetMap'
   }).addTo(map);
 
+  // Farg'ona - Quva yo'nalishi nuqtalari
   const ROUTE_POINTS = [
     [40.386, 71.786],
     [40.415, 71.845],
@@ -49,9 +50,22 @@
   let userMarker = null;
   let busMarkers = {};
 
+  // Oq mikroavtobus (JAC Sunray V6) ikonkasi
   const busIcon = L.divIcon({
-    html: '<div style="font-size:28px;">🚐</div>',
-    className: '', iconSize:, iconAnchor: [15, 15]
+    html: `<div style="width:40px;height:40px;background:#fff;border:2px solid #1e88e5;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,0.35);overflow:hidden;">
+      <img src="/jac.png" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" style="width:34px;height:24px;object-fit:contain;" />
+      <svg style="display:none;" viewBox="0 0 64 40" width="28" height="18">
+        <path d="M4 10 C4 6, 8 4, 14 4 L46 4 C52 4, 58 10, 60 18 L60 28 C60 30, 58 32, 55 32 L9 32 C6 32, 4 30, 4 28 Z" fill="#ffffff" stroke="#333" stroke-width="3"/>
+        <rect x="10" y="9" width="12" height="9" rx="2" fill="#4fc3f7" stroke="#333" stroke-width="1.5"/>
+        <rect x="25" y="9" width="12" height="9" rx="2" fill="#4fc3f7" stroke="#333" stroke-width="1.5"/>
+        <path d="M40 9 L50 9 L55 18 L40 18 Z" fill="#4fc3f7" stroke="#333" stroke-width="1.5"/>
+        <circle cx="16" cy="32" r="5" fill="#222"/>
+        <circle cx="48" cy="32" r="5" fill="#222"/>
+      </svg>
+    </div>`,
+    className: '',
+    iconSize:,
+    iconAnchor: [20, 20]
   });
 
   if (navigator.geolocation) {
@@ -66,8 +80,8 @@
       }
       updateBuses();
     }, () => {
-      document.getElementById('nearest-box').innerHTML = "⚠️ GPS ruxsatini yoqing!";
-    }, { enableHighAccuracy: true });
+      updateBuses();
+    }, { enableHighAccuracy: true, timeout: 5000 });
   }
 
   function getDistanceKm(lat1, lon1, lat2, lon2) {
@@ -80,7 +94,7 @@
 
   function isOnRoute(lat, lng) {
     const minDist = Math.min(...ROUTE_POINTS.map(p => getDistanceKm(lat, lng, p[0], p[1])));
-    return minDist <= 3.5;
+    return minDist <= 5.0;
   }
 
   function calcMinutes(lat1, lon1, lat2, lon2) {
@@ -94,18 +108,18 @@
       const buses = await res.json();
       const activeIds = new Set();
       let nearest = null;
+      let totalActive = 0;
 
       buses.forEach(b => {
-        if ((Date.now() - b.lastTime > 600000) || !isOnRoute(b.lat, b.lng)) return;
+        if ((Date.now() - b.lastTime > 900000) || !isOnRoute(b.lat, b.lng)) return;
 
+        totalActive++;
         activeIds.add(String(b.id));
-        const mins = (userLat && userLng) ? calcMinutes(userLat, userLng, b.lat, b.lng) : "?";
+        const mins = (userLat && userLng) ? calcMinutes(userLat, userLng, b.lat, b.lng) : null;
         const phoneHtml = b.phone ? `<br>📞 <a href="tel:${b.phone}">${b.phone}</a>` : "";
+        const timeHtml = mins !== null ? `<br>⏱ Yetib kelishi: <b>~${mins} daqiqa</b>` : "";
 
-        const popupHtml = `
-          <b>🚐 ${b.name}</b>${phoneHtml}<br>
-          ⏱ Yetib kelishi: <b>~${mins} daqiqa</b>
-        `;
+        const popupHtml = `<b>🚐 ${b.name}</b>${phoneHtml}${timeHtml}`;
 
         if (busMarkers[b.id]) {
           busMarkers[b.id].setLatLng([b.lat, b.lng]).setPopupContent(popupHtml);
@@ -113,7 +127,7 @@
           busMarkers[b.id] = L.marker([b.lat, b.lng], { icon: busIcon }).addTo(map).bindPopup(popupHtml);
         }
 
-        if (mins !== "?" && (!nearest || mins < nearest.mins)) {
+        if (mins !== null && (!nearest || mins < nearest.mins)) {
           nearest = { ...b, mins };
         }
       });
@@ -132,6 +146,8 @@
           <div style="color:#555; font-size:13px;">Sizga eng yaqini:</div>
           <b>🚐 ${nearest.name}</b> — <b>~${nearest.mins} daqiqada</b> keladi${callBtn}
         `;
+      } else if (totalActive > 0) {
+        box.innerHTML = `Liniyada <b>${totalActive} ta</b> mikroavtobus bor.<br><span style="font-size:13px; color:#666;">Daqiqani ko'rish uchun telefonda GPS ni yoqing</span>`;
       } else {
         box.innerHTML = "Hozircha liniyada faol mikroavtobuslar yo'q";
       }
@@ -143,3 +159,4 @@
 </script>
 </body>
 </html>
+
