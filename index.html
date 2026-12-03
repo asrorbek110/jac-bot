@@ -58,6 +58,8 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
 .sub{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .call{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--ok);color:#04170f;text-decoration:none;font-size:20px;animation:wiggle 2.4s ease-in-out infinite}
 .call[hidden]{display:none}
+#close{position:absolute;top:6px;right:10px;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:14px;cursor:pointer}
+#close[hidden]{display:none}
 #more{max-height:0;overflow-y:auto;padding:0 12px;transition:max-height .55s cubic-bezier(.2,.9,.25,1)}
 #sheet.open #more{max-height:34vh;padding-bottom:10px}
 #more h3{margin:2px 4px 6px;font-size:13px;color:var(--muted);font-weight:600}
@@ -116,6 +118,7 @@ path.flow{animation:flow 1s linear infinite}
   <div id="hero" class="none">
     <div id="eta"><b id="etaNum">–</b><span id="etaUnit"></span></div>
     <div id="info"><div id="cap">Eng yaqin mikroavtobus</div><div id="plate">Qidirilmoqda…</div><div class="sub" id="sub"></div></div>
+    <button id="close" hidden aria-label="Eng yaqiniga qaytish">✕</button>
     <a class="call" id="call" href="#" hidden aria-label="Haydovchiga qo‘ng‘iroq">📞</a>
   </div>
   <div id="more"><h3>Boshqa mashinalar</h3><div id="list"></div></div>
@@ -133,7 +136,7 @@ const map = L.map("map", { zoomControl: false, attributionControl: false }).setV
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: dark ? "dark-tiles" : "" }).addTo(map);
 L.control.attribution({ prefix: false }).addAttribution("© OpenStreetMap").addTo(map);
 
-let trip = null, buses = [], me = null, markers = {}, tgtMk = null, routeLn = null;
+let selectedId = null, trip = null, buses = [], me = null, markers = {}, tgtMk = null, routeLn = null;
 let etaCache = {}, lastOsrm = 0, lastRoute = 0, routeFor = null, fitted = false, geoOn = false;
 const org = () => CITIES[trip === "FQ" ? "F" : "Q"];
 const dst = () => CITIES[trip === "FQ" ? "Q" : "F"];
@@ -145,14 +148,14 @@ function hav(a, b, c, d) {
 function target() {
   const o = org();
   const label = o.stop || o.name;
-  if (me && hav(me.lat, me.lon, o.lat, o.lon) < 15) return { lat: me.lat, lon: me.lon, label: "Siz", to: "Sizga" };
-  return { lat: o.lat, lon: o.lon, label, to: label + "ga" };
+  if (me && hav(me.lat, me.lon, o.lat, o.lon) < 15) return { lat: me.lat, lon: me.lon, label: "Siz", to: "Sizga", at: "Sizning yoningizda" };
+  return { lat: o.lat, lon: o.lon, label, to: label + "ga", at: label + "da" };
 }
 function eta(b, t) {
+  const air = hav(b.lat, b.lon, t.lat, t.lon);
+  if (air < 0.3 && b.speed < 5) return { min: 0, km: air, here: true };
   const c = etaCache[b.id];
   if (c && Date.now() - c.t < 90000) return c;
-  const air = hav(b.lat, b.lon, t.lat, t.lon);
-  if (air < 0.4 && b.speed < 5) return { min: 0, km: air, here: true };
   const km = air * 1.3;
   return { min: Math.max(1, Math.round(km / Math.max(b.speed, 30) * 60)), km };
 }
@@ -218,8 +221,8 @@ function syncMarkers(all, near, ok) {
   for (const b of all) {
     const c = trip ? (b.id === near ? "near" : ok.has(b.id) ? "" : "dim") : "";
     let m = markers[b.id];
-    if (!m) { m = markers[b.id] = L.marker([b.lat, b.lon], { icon: icon(c) }).addTo(map).bindPopup(popupHtml(b), { closeButton: false, offset: [0, -16] }); m._c = c; }
-    else { if (m._c !== c) { m.setIcon(icon(c)); m._c = c; } glide(m, b.lat, b.lon); m.setPopupContent(popupHtml(b)); }
+    if (!m) { m = markers[b.id] = L.marker([b.lat, b.lon], { icon: icon(c) }).addTo(map).on("click", () => selectBus(b.id)); m._c = c; }
+    else { if (m._c !== c) { m.setIcon(icon(c)); m._c = c; } glide(m, b.lat, b.lon); }
     m.setZIndexOffset(c === "near" ? 1000 : 0);
   }
 }
@@ -237,15 +240,18 @@ const fmtKm = (k) => (k < 1 ? `${Math.round(k * 100) * 10} m` : `${k.toFixed(1)}
 
 function render() {
   const all = buses.filter((b) => b.online && b.onRoute);
+  if (selectedId && !all.some((b) => b.id === selectedId)) selectedId = null;
   if (!trip) { syncMarkers(all, null, new Set()); return; }
   const t = target();
   const list = all.filter(qualifies).map((b) => ({ b, e: eta(b, t) })).sort((x, y) => x.e.min - y.e.min);
-  syncMarkers(all, list[0] && list[0].b.id, new Set(list.map((x) => x.b.id)));
+  let first = list[0];
+  if (selectedId) { const sb = all.find((x) => x.id === selectedId); first = { b: sb, e: eta(sb, t) }; }
+  syncMarkers(all, first && first.b.id, new Set(list.map((x) => x.b.id)));
 
   if (!tgtMk) tgtMk = L.marker([t.lat, t.lon], { icon: L.divIcon({ className: "", html: '<div class="tgt"></div>', iconSize: [20, 20], iconAnchor: [10, 10] }), interactive: false }).addTo(map).bindTooltip(t.label, { permanent: true, direction: "top", offset: [0, -10] });
   else { tgtMk.setLatLng([t.lat, t.lon]); tgtMk.setTooltipContent(t.label); }
 
-  const first = list[0];
+  $("close").hidden = !selectedId;
   $("hero").classList.toggle("none", !first);
   if (!first) {
     setNum("–"); $("etaUnit").textContent = ""; $("cap").textContent = "Eng yaqin mikroavtobus";
@@ -254,20 +260,25 @@ function render() {
     return;
   }
   const { b, e } = first;
-  if (e.here) { setNum("Hozir"); $("etaUnit").textContent = "shu yerda"; $("cap").textContent = "Turibdi"; }
-  else if (e.min >= 60) { setNum(`${Math.floor(e.min / 60)}s ${e.min % 60}d`); $("etaUnit").textContent = ""; $("cap").textContent = `${t.to} keladi`; }
-  else { setNum(e.min); $("etaUnit").textContent = "daqiqa"; $("cap").textContent = `${t.to} keladi`; }
+  const comes = qualifies(b);
+  if (e.here) { setNum("Hozir"); $("etaUnit").textContent = "shu yerda"; $("cap").textContent = `${t.at} turibdi`; }
+  else if (!comes) { setNum("–"); $("etaUnit").textContent = "ketyapti"; $("cap").textContent = `${CITIES[b.dir === "toQ" ? "Q" : "F"].name} tomon ketyapti`; }
+  else {
+    $("cap").textContent = `${t.to} keladi`;
+    if (e.min >= 60) { setNum(`${Math.floor(e.min / 60)}s ${e.min % 60}d`); $("etaUnit").textContent = ""; }
+    else { setNum(e.min); $("etaUnit").textContent = "daqiqa"; }
+  }
   $("plate").textContent = b.plate;
-  $("sub").textContent = [b.driver, fmtKm(e.km)].filter(Boolean).join(" · ");
+  $("sub").textContent = [b.driver, e.here ? "" : fmtKm(e.km), b.speed >= 5 ? Math.round(b.speed) + " km/soat" : ""].filter(Boolean).join(" · ");
   const call = $("call");
   call.hidden = !b.phone; if (b.phone) call.href = "tel:" + b.phone;
 
-  $("list").innerHTML = list.slice(1).map(({ b, e }) =>
-    `<div class="row" data-id="${b.id}"><div class="m">${e.here ? "Hozir" : e.min + " daq"}</div><div class="t"><div style="font-weight:700">${esc(b.plate)}</div><div class="sub">${esc([b.driver, fmtKm(e.km)].filter(Boolean).join(" · "))}</div></div></div>`
+  $("list").innerHTML = list.filter((x) => x.b.id !== b.id).map(({ b, e }) =>
+    `<div class="row" data-id="${b.id}"><div class="m">${e.here ? "Hozir" : e.min + " daq"}</div><div class="t"><div style="font-weight:700">${esc(b.plate)}</div><div class="sub">${esc([b.driver, e.here ? "" : fmtKm(e.km)].filter(Boolean).join(" · "))}</div></div></div>`
   ).join("") || '<div class="sub" style="padding:8px 6px">Boshqa mashina yo‘q</div>';
-  document.querySelectorAll(".row").forEach((r) => (r.onclick = () => focusBus(+r.dataset.id)));
+  document.querySelectorAll(".row").forEach((r) => (r.onclick = () => selectBus(+r.dataset.id)));
 
-  drawRoute(b, t);
+  if (comes && !e.here) drawRoute(b, t); else clearRoute();
   osrmEta(list.map((x) => x.b), t);
   if (!fitted) {
     fitted = true;
@@ -275,10 +286,14 @@ function render() {
   }
 }
 
+// Mashinani xaritada pastdagi panel ustida ko‘rinadigan qilib markazlash
 function focusBus(id) {
   const b = buses.find((x) => x.id === id);
-  if (b) { map.flyTo([b.lat, b.lon], Math.max(map.getZoom(), 14), { duration: 0.8 }); map.once("moveend", () => markers[id] && markers[id].openPopup()); }
+  if (!b) return;
+  const z = Math.max(map.getZoom(), 14);
+  map.flyTo(map.unproject(map.project([b.lat, b.lon], z).add([0, 90]), z), z, { duration: 0.7 });
 }
+function selectBus(id) { selectedId = id; focusBus(id); render(); }
 
 function startGeo() {
   if (geoOn) return; geoOn = true;
@@ -292,7 +307,7 @@ function startGeo() {
 }
 
 function choose(t) {
-  trip = t; etaCache = {}; lastOsrm = 0; fitted = false; clearRoute();
+  selectedId = null; trip = t; etaCache = {}; lastOsrm = 0; fitted = false; clearRoute();
   $("pillTxt").textContent = `${CITIES[t === "FQ" ? "F" : "Q"].name} → ${CITIES[t === "FQ" ? "Q" : "F"].name}`;
   $("select").classList.add("hide"); $("pill").classList.add("show"); $("sheet").classList.add("show");
   const o = org(); map.flyTo([o.lat, o.lon], 12, { duration: 1.4 });
@@ -300,7 +315,7 @@ function choose(t) {
   render();
 }
 function back() {
-  trip = null; clearRoute();
+  selectedId = null; trip = null; clearRoute();
   if (tgtMk) { map.removeLayer(tgtMk); tgtMk = null; }
   $("select").classList.remove("hide"); $("pill").classList.remove("show"); $("sheet").classList.remove("show", "open");
   map.flyTo([40.45, 71.93], 10, { duration: 1.2 }); render();
@@ -312,6 +327,7 @@ document.querySelectorAll("#title .w").forEach((w) => {
 });
 document.querySelectorAll(".dir").forEach((b) => (b.onclick = () => choose(b.dataset.t)));
 $("change").onclick = back;
+$("close").onclick = () => { selectedId = null; render(); };
 $("handle").onclick = () => $("sheet").classList.toggle("open");
 
 async function load() {
