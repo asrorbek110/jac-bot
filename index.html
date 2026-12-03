@@ -3,41 +3,149 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Farg'ona - Quva JAC</title>
+  <title>Farg'ona — Quva JAC</title>
   <script src="https://telegram.org"></script>
   <link rel="stylesheet" href="https://unpkg.com" />
   <script src="https://unpkg.com"></script>
   <style>
-    body, html { margin: 0; padding: 0; height: 100%; font-family: sans-serif; }
+    * { box-sizing: border-box; }
+    body, html { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
     #map { height: 100%; width: 100%; }
+
+    /* Kirish ekrani (Yo'nalish tanlash) */
+    #welcome-screen {
+      position: fixed; inset: 0;
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; z-index: 2000; color: #fff;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    #welcome-screen.hidden {
+      opacity: 0; pointer-events: none; transform: scale(1.05);
+    }
+    .logo-circle {
+      width: 84px; height: 84px; background: rgba(255,255,255,0.12);
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-size: 42px; margin-bottom: 16px;
+      animation: floatAnim 2.5s ease-in-out infinite;
+    }
+    @keyframes floatAnim {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+    .welcome-title { font-size: 24px; font-weight: 700; margin: 0 0 8px; text-align: center; }
+    .welcome-sub { font-size: 14px; color: #cfd8dc; margin: 0 0 28px; text-align: center; }
+    .route-btn {
+      width: 100%; max-width: 340px; padding: 18px 20px; margin-bottom: 14px;
+      background: #ffffff; color: #1a237e; border: none; border-radius: 16px;
+      font-size: 18px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .route-btn:active { transform: scale(0.96); }
+    .route-arrow {
+      background: #e8eaf6; color: #1a237e; padding: 6px 12px; border-radius: 10px; font-size: 15px;
+    }
+
+    /* Yuqoridagi yo'nalish almashtirish paneli */
+    #top-bar {
+      position: fixed; top: 12px; left: 12px; right: 12px; z-index: 1000;
+      display: flex; gap: 8px; background: rgba(255,255,255,0.95);
+      padding: 6px; border-radius: 14px; box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+    }
+    .tab-btn {
+      flex: 1; padding: 10px 8px; border: none; border-radius: 10px;
+      font-size: 13px; font-weight: 700; cursor: pointer; background: transparent; color: #555;
+      transition: all 0.25s ease;
+    }
+    .tab-btn.active {
+      background: #1976d2; color: #fff; box-shadow: 0 2px 8px rgba(25,118,210,0.4);
+    }
+
+    /* Mashina ikonkasi silliq harakati va puls animatsiyasi */
+    .leaflet-marker-icon {
+      transition: transform 1.2s linear;
+    }
+    .bus-badge {
+      width: 42px; height: 42px; background: #fff; border: 2.5px solid #1976d2;
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.3); position: relative;
+    }
+    .bus-pulse {
+      position: absolute; inset: -6px; border-radius: 50%;
+      border: 2px solid #1976d2; opacity: 0;
+      animation: pulseRing 2s infinite;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.85); opacity: 0.7; }
+      100% { transform: scale(1.35); opacity: 0; }
+    }
+
+    /* Pastki oyna */
     #nearest-box {
       position: fixed; bottom: 15px; left: 15px; right: 15px;
-      background: #ffffff; padding: 15px; border-radius: 14px;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 1000;
-      text-align: center; font-size: 16px;
+      background: #ffffff; padding: 16px; border-radius: 16px;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.22); z-index: 1000;
+      text-align: center; font-size: 15px;
+      animation: slideUp 0.4s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(30px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
     }
     .btn-call {
-      display: inline-block; margin-top: 8px; padding: 9px 18px;
+      display: inline-block; margin-top: 10px; padding: 10px 20px;
       background: #28a745; color: #fff; text-decoration: none;
-      border-radius: 8px; font-weight: bold;
+      border-radius: 10px; font-weight: bold; font-size: 14px;
+      box-shadow: 0 3px 10px rgba(40,167,69,0.35);
     }
   </style>
 </head>
 <body>
 
+<!-- 1. Kirish oynasi -->
+<div id="welcome-screen">
+  <div class="logo-circle">🚐</div>
+  <h1 class="welcome-title">Yo'nalishni tanlang</h1>
+  <p class="welcome-sub">Jonli xaritada JAC mikroavtobuslarini kuzating</p>
+
+  <button class="route-btn" onclick="selectDirection('quva_fargona')">
+    <span>Quva ➔ Farg'ona</span>
+    <span class="route-arrow">Tanlash</span>
+  </button>
+
+  <button class="route-btn" onclick="selectDirection('fargona_quva')">
+    <span>Farg'ona ➔ Quva</span>
+    <span class="route-arrow">Tanlash</span>
+  </button>
+</div>
+
+<!-- 2. Yuqoridagi yo'nalish almashtirgich -->
+<div id="top-bar">
+  <button id="btn-qf" class="tab-btn" onclick="selectDirection('quva_fargona')">Quva ➔ Farg'ona</button>
+  <button id="btn-fq" class="tab-btn" onclick="selectDirection('fargona_quva')">Farg'ona ➔ Quva</button>
+</div>
+
 <div id="map"></div>
-<div id="nearest-box">Mashinalar yuklanmoqda...</div>
+<div id="nearest-box">Yo'nalishni tanlang...</div>
 
 <script>
   const tg = window.Telegram.WebApp;
   tg.expand();
 
-  const map = L.map('map').setView([40.44, 71.91], 11);
+  const map = L.map('map', { zoomControl: false }).setView([40.45, 71.92], 11);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© OpenStreetMap'
   }).addTo(map);
 
-  // Farg'ona - Quva yo'nalishi nuqtalari
+  // Asosiy shahar markazlari (yo'lovchi turgan boshlang'ich nuqta sifatida)
+  const CITIES = {
+    quva: { lat: 40.522, lng: 72.072, label: "Quva markazi" },
+    fargona: { lat: 40.386, lng: 71.786, label: "Farg'ona markazi" }
+  };
+
+  // Trassa yo'lagi nuqtalari
   const ROUTE_POINTS = [
     [40.386, 71.786],
     [40.415, 71.845],
@@ -46,42 +154,36 @@
     [40.522, 72.072]
   ];
 
-  let userLat = null, userLng = null;
-  let userMarker = null;
+  // Trassa chizig'ini xaritada chizish
+  L.polyline(ROUTE_POINTS, { color: '#1976d2', weight: 4, opacity: 0.65, dashArray: '8, 8' }).addTo(map);
+
+  let selectedDir = null;
   let busMarkers = {};
 
-  // Oq mikroavtobus (JAC Sunray V6) ikonkasi
   const busIcon = L.divIcon({
-    html: `<div style="width:40px;height:40px;background:#fff;border:2px solid #1e88e5;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,0.35);overflow:hidden;">
-      <img src="/jac.png" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" style="width:34px;height:24px;object-fit:contain;" />
-      <svg style="display:none;" viewBox="0 0 64 40" width="28" height="18">
-        <path d="M4 10 C4 6, 8 4, 14 4 L46 4 C52 4, 58 10, 60 18 L60 28 C60 30, 58 32, 55 32 L9 32 C6 32, 4 30, 4 28 Z" fill="#ffffff" stroke="#333" stroke-width="3"/>
-        <rect x="10" y="9" width="12" height="9" rx="2" fill="#4fc3f7" stroke="#333" stroke-width="1.5"/>
-        <rect x="25" y="9" width="12" height="9" rx="2" fill="#4fc3f7" stroke="#333" stroke-width="1.5"/>
-        <path d="M40 9 L50 9 L55 18 L40 18 Z" fill="#4fc3f7" stroke="#333" stroke-width="1.5"/>
-        <circle cx="16" cy="32" r="5" fill="#222"/>
-        <circle cx="48" cy="32" r="5" fill="#222"/>
-      </svg>
+    html: `<div class="bus-badge">
+      <div class="bus-pulse"></div>
+      <img src="/jac.png" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" style="width:32px;height:22px;object-fit:contain;" />
+      <span style="display:none;font-size:22px;">🚐</span>
     </div>`,
     className: '',
     iconSize:,
-    iconAnchor: [20, 20]
+    iconAnchor: [21, 21]
   });
 
-  if (navigator.geolocation) {
-    navigator.geolocation.watchPosition(pos => {
-      userLat = pos.coords.latitude;
-      userLng = pos.coords.longitude;
-      if (!userMarker) {
-        userMarker = L.marker([userLat, userLng]).addTo(map).bindPopup("Siz shu yerdasiz");
-        map.setView([userLat, userLng], 13);
-      } else {
-        userMarker.setLatLng([userLat, userLng]);
-      }
-      updateBuses();
-    }, () => {
-      updateBuses();
-    }, { enableHighAccuracy: true, timeout: 5000 });
+  function selectDirection(dir) {
+    selectedDir = dir;
+    document.getElementById('welcome-screen').classList.add('hidden');
+
+    document.getElementById('btn-qf').classList.toggle('active', dir === 'quva_fargona');
+    document.getElementById('btn-fq').classList.toggle('active', dir === 'fargona_quva');
+
+    if (dir === 'quva_fargona') {
+      map.flyTo([40.49, 72.01], 12, { duration: 1.2 });
+    } else {
+      map.flyTo([40.41, 71.84], 12, { duration: 1.2 });
+    }
+    updateBuses();
   }
 
   function getDistanceKm(lat1, lon1, lat2, lon2) {
@@ -94,7 +196,7 @@
 
   function isOnRoute(lat, lng) {
     const minDist = Math.min(...ROUTE_POINTS.map(p => getDistanceKm(lat, lng, p[0], p[1])));
-    return minDist <= 5.0;
+    return minDist <= 5.5;
   }
 
   function calcMinutes(lat1, lon1, lat2, lon2) {
@@ -103,23 +205,31 @@
   }
 
   async function updateBuses() {
+    if (!selectedDir) return;
+
+    // Qaysi shahardan jo'nayotgan bo'lsa, o'sha shahar markaziga eng yaqin mashinani hisoblaymiz
+    const startPoint = selectedDir === 'quva_fargona' ? CITIES.quva : CITIES.fargona;
+    const dirTitle = selectedDir === 'quva_fargona' ? "Quva ➔ Farg'ona" : "Farg'ona ➔ Quva";
+
     try {
       const res = await fetch('/api/buses');
       const buses = await res.json();
       const activeIds = new Set();
       let nearest = null;
-      let totalActive = 0;
+      let count = 0;
 
       buses.forEach(b => {
         if ((Date.now() - b.lastTime > 900000) || !isOnRoute(b.lat, b.lng)) return;
 
-        totalActive++;
+        count++;
         activeIds.add(String(b.id));
-        const mins = (userLat && userLng) ? calcMinutes(userLat, userLng, b.lat, b.lng) : null;
+        const mins = calcMinutes(startPoint.lat, startPoint.lng, b.lat, b.lng);
         const phoneHtml = b.phone ? `<br>📞 <a href="tel:${b.phone}">${b.phone}</a>` : "";
-        const timeHtml = mins !== null ? `<br>⏱ Yetib kelishi: <b>~${mins} daqiqa</b>` : "";
 
-        const popupHtml = `<b>🚐 ${b.name}</b>${phoneHtml}${timeHtml}`;
+        const popupHtml = `
+          <b>🚐 ${b.name}</b>${phoneHtml}<br>
+          📍 ${startPoint.label}gacha: <b>~${mins} daqiqa</b>
+        `;
 
         if (busMarkers[b.id]) {
           busMarkers[b.id].setLatLng([b.lat, b.lng]).setPopupContent(popupHtml);
@@ -127,7 +237,7 @@
           busMarkers[b.id] = L.marker([b.lat, b.lng], { icon: busIcon }).addTo(map).bindPopup(popupHtml);
         }
 
-        if (mins !== null && (!nearest || mins < nearest.mins)) {
+        if (!nearest || mins < nearest.mins) {
           nearest = { ...b, mins };
         }
       });
@@ -143,20 +253,13 @@
       if (nearest) {
         const callBtn = nearest.phone ? `<br><a class="btn-call" href="tel:${nearest.phone}">📞 Qo'ng'iroq qilish (${nearest.phone})</a>` : "";
         box.innerHTML = `
-          <div style="color:#555; font-size:13px;">Sizga eng yaqini:</div>
-          <b>🚐 ${nearest.name}</b> — <b>~${nearest.mins} daqiqada</b> keladi${callBtn}
+          <div style="color:#1976d2; font-size:12px; font-weight:700; text-transform:uppercase;">${dirTitle} • Liniyada ${count} ta mashina</div>
+          <div style="margin-top:4px;">Eng yaqini: <b>🚐 ${nearest.name}</b> (<b>~${nearest.mins} daq</b>)</div>
+          ${callBtn}
         `;
-      } else if (totalActive > 0) {
-        box.innerHTML = `Liniyada <b>${totalActive} ta</b> mikroavtobus bor.<br><span style="font-size:13px; color:#666;">Daqiqani ko'rish uchun telefonda GPS ni yoqing</span>`;
       } else {
-        box.innerHTML = "Hozircha liniyada faol mikroavtobuslar yo'q";
+        box.innerHTML = `<div style="color:#666;"><b>${dirTitle}</b> yo'nalishida hozircha faol mashinalar yo'q</div>`;
       }
     } catch (e) { console.error(e); }
   }
-
-  setInterval(updateBuses, 5000);
-  updateBuses();
-</script>
-</body>
-</html>
 
