@@ -74,8 +74,8 @@ function realPhone(p) {
 
 // ---------------------------------------------------------------- Yo‘nalish (Farg‘ona ⇄ Quva)
 // Farg‘ona vokzali koordinatasi
-const CITY_F = { name: "Farg‘ona", stop: "Farg‘ona vokzali", lat: 40.388917, lon: 71.790797 };
-const CITY_Q = { name: "Quva", stop: "Quva markazi", lat: 40.5222, lon: 72.0689 };
+const CITY_F = { name: "Farg‘ona", stop: "Farg‘ona vokzali", lat: 40.389002, lon: 71.790823 };
+const CITY_Q = { name: "Quva", stop: "Quva vokzali", lat: 40.524107, lon: 72.066332 };
 const CORRIDOR_KM = 8; // yo‘l chizig‘idan shuncha km uzoqdagi mashinalar hisobga olinmaydi
 
 const KX = 111.32 * Math.cos((CITY_F.lat * Math.PI) / 180);
