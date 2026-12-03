@@ -45,7 +45,7 @@
 <script>
   try { window.Telegram.WebApp.expand(); } catch (e) {}
 
-  var map = L.map('map', { zoomControl: false }).setView(new Array(40.45, 71.92), 11);
+  var map = L.map('map', { zoomControl: false }).setView(new Array(40.44, 71.88), 10);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© OpenStreetMap'
   }).addTo(map);
@@ -64,7 +64,6 @@
     currentDir = dir;
     document.getElementById('btn-qf').className = dir === 'qf' ? 'tab-btn active' : 'tab-btn';
     document.getElementById('btn-fq').className = dir === 'fq' ? 'tab-btn active' : 'tab-btn';
-    map.setView(dir === 'qf' ? new Array(40.49, 72.01) : new Array(40.41, 71.84), 12);
     refreshBuses();
   }
 
@@ -109,7 +108,7 @@
         });
 
         var callBtn = nearest.phone ? '<br><a class="btn-call" href="tel:' + nearest.phone + '">Qo\'ng\'iroq (' + nearest.phone + ')</a>' : '';
-        box.innerHTML = 'Eng yaqini (' + label + '): <b>' + nearest.name + '</b> — <b>~' + nearest.mins + ' daq</b>' + callBtn;
+        box.innerHTML = 'Jami ' + buses.length + ' ta mashina • Eng yaqini (' + label + '): <b>' + nearest.name + '</b> (~' + nearest.mins + ' daq)' + callBtn;
       })
       .catch(function() {
         document.getElementById('nearest-box').innerHTML = "Xatolik yuz berdi";
