@@ -72,6 +72,39 @@ function realPhone(p) {
   return "+" + digits;
 }
 
+// ---------------------------------------------------------------- Yo‘nalish (Farg‘ona ⇄ Quva)
+const CITY_F = { name: "Farg‘ona", lat: 40.3842, lon: 71.7843 }; // markaz koordinatasi, kerak bo‘lsa to‘g‘rilang
+const CITY_Q = { name: "Quva", lat: 40.5222, lon: 72.0689 };
+const CORRIDOR_KM = 8; // yo‘l chizig‘idan shuncha km uzoqdagi mashinalar hisobga olinmaydi
+
+const KX = 111.32 * Math.cos((CITY_F.lat * Math.PI) / 180);
+const KY = 110.57;
+const toXY = (lat, lon) => ({ x: (lon - CITY_F.lon) * KX, y: (lat - CITY_F.lat) * KY });
+const Q = toXY(CITY_Q.lat, CITY_Q.lon);
+
+// t: 0 = Farg‘ona, 1 = Quva; off: yo‘l chizig‘idan chetlik (km)
+function corridor(lat, lon) {
+  const p = toXY(lat, lon);
+  const t = (p.x * Q.x + p.y * Q.y) / (Q.x * Q.x + Q.y * Q.y);
+  const c = Math.min(1, Math.max(0, t));
+  return { t, off: Math.hypot(p.x - Q.x * c, p.y - Q.y * c) };
+}
+
+// "toF" = Farg‘onaga ketyapti, "toQ" = Quvaga ketyapti
+const lastDir = {};
+function direction(u) {
+  const p = toXY(u.pos.y, u.pos.x);
+  const dF = Math.hypot(p.x, p.y);
+  const dQ = Math.hypot(p.x - Q.x, p.y - Q.y);
+  if ((u.pos.s || 0) >= 5 && u.pos.c != null) {
+    const c = (u.pos.c * Math.PI) / 180;
+    lastDir[u.id] = Math.sin(c) * Q.x + Math.cos(c) * Q.y >= 0 ? "toQ" : "toF";
+  } else if (dF < 1.5) lastDir[u.id] = "toQ"; // Farg‘onada turibdi -> Quvaga ketadi
+  else if (dQ < 1.5) lastDir[u.id] = "toF"; // Quvada turibdi -> Farg‘onaga ketadi
+  else if (!lastDir[u.id]) lastDir[u.id] = dF < dQ ? "toQ" : "toF";
+  return lastDir[u.id];
+}
+
 // ---------------------------------------------------------------- Wialon
 let sid = null;
 
@@ -149,6 +182,7 @@ async function refresh() {
       .filter((u) => u.pos && typeof u.pos.y === "number")
       .map((u) => {
         const d = findDriver(u.nm);
+        const cor = corridor(u.pos.y, u.pos.x);
         return {
         id: u.id,
         name: u.nm, // Wialon’dagi unit nomi
@@ -161,10 +195,12 @@ async function refresh() {
         speed: u.pos.s || 0,
         time: u.pos.t,
         online: now - u.pos.t < 10 * 60, // 10 daqiqadan yangi bo‘lsa
+        dir: direction(u),
+        onRoute: cor.off <= CORRIDOR_KM && cor.t > -0.25 && cor.t < 1.25,
         };
       });
 
-    cache = { updated: Date.now(), buses };
+    cache = { updated: Date.now(), buses, cities: { F: CITY_F, Q: CITY_Q } };
   } catch (e) {
     console.error("Wialon yangilashda xato:", e.message);
   } finally {
