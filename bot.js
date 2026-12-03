@@ -124,6 +124,22 @@ function direction(u, along) {
   return lastDir[u.id];
 }
 
+// Mashinalarning izi (oxirgi ~80 nuqta). 10 daqiqa turib qolsa, iz tozalanadi.
+const trails = {};
+const trailAt = {};
+function pushTrail(u) {
+  const t = (trails[u.id] ||= []);
+  const p = [+u.pos.y.toFixed(5), +u.pos.x.toFixed(5)];
+  const last = t[t.length - 1];
+  const m = last ? Math.hypot((p[0] - last[0]) * 111320, (p[1] - last[1]) * 111320 * Math.cos((p[0] * Math.PI) / 180)) : 999;
+  if (m > 15) {
+    if (last && Date.now() - (trailAt[u.id] || 0) > 600000) t.length = 0;
+    t.push(p);
+    if (t.length > 80) t.shift();
+    trailAt[u.id] = Date.now();
+  }
+}
+
 // Oxirgi 10 daqiqadagi o‘rtacha harakat tezligi (to‘xtab turgan paytlar hisobga olinmaydi)
 const spd = {};
 function avgSpeed(u) {
@@ -213,6 +229,7 @@ async function refresh() {
       .map((u) => {
         const d = findDriver(u.nm);
         const cor = corridor(u.pos.y, u.pos.x);
+        pushTrail(u);
         return {
         id: u.id,
         name: u.nm, // Wialon’dagi unit nomi
@@ -344,6 +361,11 @@ app.use(express.json({ limit: "10kb" }));
 // Faqat kerakli fayllarni beramiz (bot.js ni oshkor qilmaslik uchun)
 app.get("/", (req, res) => res.sendFile(path.join(__dirname, "index.html")));
 app.get("/jac.png", (req, res) => res.sendFile(path.join(__dirname, "jac.png")));
+
+app.get("/api/trails", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json(trails);
+});
 
 app.get("/api/buses", (req, res) => {
   res.set("Cache-Control", "no-store");
