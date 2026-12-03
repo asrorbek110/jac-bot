@@ -2,121 +2,228 @@
 <html lang="uz">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Farg'ona — Quva JAC</title>
   <script src="https://telegram.org"></script>
   <link rel="stylesheet" href="https://unpkg.com" />
   <script src="https://unpkg.com"></script>
   <style>
-    body, html { margin: 0; padding: 0; height: 100%; font-family: sans-serif; }
-    #map { height: 100%; width: 100%; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body, html { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+    #map { height: 100%; width: 100%; z-index: 1; }
+
+    /* Kirish ekrani */
+    #welcome-screen {
+      position: fixed; inset: 0;
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; z-index: 9999; color: #fff;
+      transition: opacity 0.4s ease;
+    }
+    .logo-circle {
+      width: 90px; height: 90px; background: #ffffff;
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      margin-bottom: 16px; box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+      animation: floatAnim 2.5s ease-in-out infinite;
+    }
+    @keyframes floatAnim {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+    .route-btn {
+      width: 100%; max-width: 340px; padding: 18px 20px; margin-bottom: 14px;
+      background: #ffffff; color: #1a237e; border: none; border-radius: 16px;
+      font-size: 18px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+      transition: transform 0.2s ease;
+    }
+    .route-btn:active { transform: scale(0.96); background: #e8eaf6; }
+    .route-arrow { background: #e8eaf6; color: #1a237e; padding: 6px 12px; border-radius: 10px; font-size: 14px; }
+
+    /* Yuqori panel */
     #top-bar {
-      position: fixed; top: 10px; left: 10px; right: 10px; z-index: 1000;
-      display: flex; gap: 8px; background: #fff; padding: 6px;
-      border-radius: 12px; box-shadow: 0 3px 12px rgba(0,0,0,0.2);
+      position: fixed; top: 12px; left: 12px; right: 12px; z-index: 1000;
+      display: flex; gap: 8px; background: rgba(255,255,255,0.95);
+      padding: 6px; border-radius: 14px; box-shadow: 0 4px 15px rgba(0,0,0,0.15);
     }
     .tab-btn {
-      flex: 1; padding: 12px 6px; border: none; border-radius: 8px;
-      font-size: 14px; font-weight: bold; background: #f0f2f5; color: #333;
+      flex: 1; padding: 10px 8px; border: none; border-radius: 10px;
+      font-size: 13px; font-weight: 700; cursor: pointer; background: transparent; color: #555;
+      transition: all 0.25s ease;
     }
-    .tab-btn.active { background: #1976d2; color: #fff; }
+    .tab-btn.active { background: #1976d2; color: #fff; box-shadow: 0 2px 8px rgba(25,118,210,0.4); }
+
+    /* Mashina ikonkasi va silliq animatsiya */
+    .leaflet-marker-icon {
+      transition: transform 1.2s linear;
+    }
+    .jac-pin {
+      width: 46px; height: 46px; background: #ffffff; border: 2.5px solid #1976d2;
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.35); position: relative;
+    }
+    .jac-pulse {
+      position: absolute; inset: -6px; border-radius: 50%;
+      border: 2px solid #1976d2; opacity: 0;
+      animation: pulseRing 2s infinite;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.85); opacity: 0.7; }
+      100% { transform: scale(1.35); opacity: 0; }
+    }
+
+    /* Pastki oyna */
     #nearest-box {
-      position: fixed; bottom: 12px; left: 12px; right: 12px; z-index: 1000;
-      background: #fff; padding: 14px; border-radius: 14px;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.2); text-align: center; font-size: 15px;
+      position: fixed; bottom: 15px; left: 15px; right: 15px;
+      background: #ffffff; padding: 16px; border-radius: 16px;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.22); z-index: 1000;
+      text-align: center; font-size: 15px; display: none;
     }
     .btn-call {
-      display: inline-block; margin-top: 8px; padding: 8px 16px;
+      display: inline-block; margin-top: 10px; padding: 10px 20px;
       background: #28a745; color: #fff; text-decoration: none;
-      border-radius: 8px; font-weight: bold; font-size: 14px;
+      border-radius: 10px; font-weight: bold; font-size: 14px;
     }
   </style>
 </head>
 <body>
 
+<div id="welcome-screen">
+  <div class="logo-circle">
+    <img src="/jac.png" style="width:68px; height:48px; object-fit:contain;" />
+  </div>
+  <h2 style="margin:0 0 8px;">Yo'nalishni tanlang</h2>
+  <p style="margin:0 0 24px; color:#cfd8dc; font-size:14px;">Jonli xaritada JAC mikroavtobuslarini kuzating</p>
+
+  <button type="button" id="welcome-qf" class="route-btn">
+    <span>Quva ➔ Farg'ona</span>
+    <span class="route-arrow">Tanlash</span>
+  </button>
+
+  <button type="button" id="welcome-fq" class="route-btn">
+    <span>Farg'ona ➔ Quva</span>
+    <span class="route-arrow">Tanlash</span>
+  </button>
+</div>
+
 <div id="top-bar">
-  <button id="btn-qf" class="tab-btn active" onclick="setDir('qf')">Quva ➔ Farg'ona</button>
-  <button id="btn-fq" class="tab-btn" onclick="setDir('fq')">Farg'ona ➔ Quva</button>
+  <button type="button" id="btn-qf" class="tab-btn">Quva ➔ Farg'ona</button>
+  <button type="button" id="btn-fq" class="tab-btn">Farg'ona ➔ Quva</button>
 </div>
 
 <div id="map"></div>
-<div id="nearest-box">Yuklanmoqda...</div>
+<div id="nearest-box"></div>
 
 <script>
   try { window.Telegram.WebApp.expand(); } catch (e) {}
 
-  var map = L.map('map', { zoomControl: false }).setView(new Array(40.44, 71.88), 10);
+  const map = L.map('map', { zoomControl: false }).setView(new Array(40.45, 71.92), 11);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© OpenStreetMap'
   }).addTo(map);
 
-  var currentDir = 'qf';
-  var markers = {};
+  const CITIES = {
+    quva: { lat: 40.522, lng: 72.072, label: "Quva markazi" },
+    fargona: { lat: 40.386, lng: 71.786, label: "Farg'ona markazi" }
+  };
 
-  var busIcon = L.divIcon({
-    html: '<div style="width:42px;height:42px;background:#fff;border:2px solid #1976d2;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.3);"><img src="/jac.png" style="width:34px;height:24px;object-fit:contain;" /></div>',
+  let selectedDir = null;
+  let busMarkers = {};
+
+  const busIcon = L.divIcon({
+    html: '<div class="jac-pin"><div class="jac-pulse"></div><img src="/jac.png" style="width:36px;height:26px;object-fit:contain;" /></div>',
     className: '',
-    iconSize: new Array(42, 42),
-    iconAnchor: new Array(21, 21)
+    iconSize: new Array(46, 46),
+    iconAnchor: new Array(23, 23)
   });
 
-  function setDir(dir) {
-    currentDir = dir;
-    document.getElementById('btn-qf').className = dir === 'qf' ? 'tab-btn active' : 'tab-btn';
-    document.getElementById('btn-fq').className = dir === 'fq' ? 'tab-btn active' : 'tab-btn';
-    refreshBuses();
+  function openMap(dir) {
+    selectedDir = dir;
+    const w = document.getElementById('welcome-screen');
+    w.style.opacity = '0';
+    setTimeout(() => { w.style.display = 'none'; }, 350);
+
+    document.getElementById('nearest-box').style.display = 'block';
+    document.getElementById('btn-qf').classList.toggle('active', dir === 'quva_fargona');
+    document.getElementById('btn-fq').classList.toggle('active', dir === 'fargona_quva');
+
+    setTimeout(() => {
+      map.invalidateSize();
+      map.flyTo(dir === 'quva_fargona' ? new Array(40.49, 72.01) : new Array(40.41, 71.84), 12, { duration: 1.0 });
+    }, 100);
+
+    loadBuses();
   }
 
-  function getMins(lat1, lon1, lat2, lon2) {
-    var R = 6371;
-    var dLat = (lat2 - lat1) * Math.PI / 180;
-    var dLon = (lon2 - lon1) * Math.PI / 180;
-    var a = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2);
-    var km = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)) * 1.25;
-    return Math.max(1, Math.round((km / 50) * 60));
+  document.getElementById('welcome-qf').onclick = () => openMap('quva_fargona');
+  document.getElementById('welcome-fq').onclick = () => openMap('fargona_quva');
+  document.getElementById('btn-qf').onclick = () => openMap('quva_fargona');
+  document.getElementById('btn-fq').onclick = () => openMap('fargona_quva');
+
+  function calcMinutes(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+    const roadKm = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)) * 1.25;
+    return Math.max(1, Math.round((roadKm / 50) * 60));
   }
 
-  function refreshBuses() {
-    var targetLat = currentDir === 'qf' ? 40.522 : 40.386;
-    var targetLng = currentDir === 'qf' ? 72.072 : 71.786;
-    var label = currentDir === 'qf' ? "Quva" : "Farg'ona";
+  async function loadBuses() {
+    if (!selectedDir) return;
+    const startPoint = selectedDir === 'quva_fargona' ? CITIES.quva : CITIES.fargona;
+    const dirTitle = selectedDir === 'quva_fargona' ? "Quva ➔ Farg'ona" : "Farg'ona ➔ Quva";
 
-    fetch('/api/buses')
-      .then(function(r) { return r.json(); })
-      .then(function(buses) {
-        var box = document.getElementById('nearest-box');
-        if (!buses || buses.length === 0) {
-          box.innerHTML = "Mashinalar topilmadi (Wialon ulanmoqda...)";
-          return;
+    try {
+      const res = await fetch('/api/buses');
+      const buses = await res.json();
+      const box = document.getElementById('nearest-box');
+
+      if (!buses || buses.length === 0) {
+        box.innerHTML = '<b>Wialon serveridan mashinalar kutilmoqda...</b>';
+        return;
+      }
+
+      let nearest = null;
+      const activeIds = new Set();
+
+      buses.forEach(b => {
+        activeIds.add(String(b.id));
+        const mins = calcMinutes(startPoint.lat, startPoint.lng, b.lat, b.lng);
+        const phoneHtml = b.phone ? `<br>📞 <a href="tel:${b.phone}">${b.phone}</a>` : '';
+        const popup = `<b>🚐 ${b.name}</b>${phoneHtml}<br>📍 ${startPoint.label}gacha: <b>~${mins} daq</b>`;
+
+        if (busMarkers[b.id]) {
+          busMarkers[b.id].setLatLng(new Array(b.lat, b.lng)).setPopupContent(popup);
+        } else {
+          busMarkers[b.id] = L.marker(new Array(b.lat, b.lng), { icon: busIcon }).addTo(map).bindPopup(popup);
         }
 
-        var nearest = null;
-        buses.forEach(function(b) {
-          var mins = getMins(targetLat, targetLng, b.lat, b.lng);
-          var phoneHtml = b.phone ? '<br><a href="tel:' + b.phone + '">' + b.phone + '</a>' : '';
-          var html = '<b>' + b.name + '</b>' + phoneHtml + '<br>' + label + 'gacha: <b>~' + mins + ' daq</b>';
-
-          if (markers[b.id]) {
-            markers[b.id].setLatLng(new Array(b.lat, b.lng)).setPopupContent(html);
-          } else {
-            markers[b.id] = L.marker(new Array(b.lat, b.lng), { icon: busIcon }).addTo(map).bindPopup(html);
-          }
-
-          if (!nearest || mins < nearest.mins) {
-            nearest = { name: b.name, phone: b.phone, mins: mins };
-          }
-        });
-
-        var callBtn = nearest.phone ? '<br><a class="btn-call" href="tel:' + nearest.phone + '">Qo\'ng\'iroq (' + nearest.phone + ')</a>' : '';
-        box.innerHTML = 'Jami ' + buses.length + ' ta mashina • Eng yaqini (' + label + '): <b>' + nearest.name + '</b> (~' + nearest.mins + ' daq)' + callBtn;
-      })
-      .catch(function() {
-        document.getElementById('nearest-box').innerHTML = "Xatolik yuz berdi";
+        if (!nearest || mins < nearest.mins) {
+          nearest = { ...b, mins };
+        }
       });
+
+      Object.keys(busMarkers).forEach(id => {
+        if (!activeIds.has(id)) {
+          map.removeLayer(busMarkers[id]);
+          delete busMarkers[id];
+        }
+      });
+
+      const callBtn = nearest.phone ? `<br><a class="btn-call" href="tel:${nearest.phone}">📞 Qo'ng'iroq (${nearest.phone})</a>` : '';
+      box.innerHTML = `
+        <div style="color:#1976d2; font-size:12px; font-weight:700;">${dirTitle} • Jami ${buses.length} ta mashina</div>
+        <div style="margin-top:4px;">Eng yaqini: <b>🚐 ${nearest.name}</b> (<b>~${nearest.mins} daq</b>)</div>
+        ${callBtn}
+      `;
+    } catch (e) {
+      document.getElementById('nearest-box').innerHTML = 'Server bilan aloqa xatosi';
+    }
   }
 
-  setInterval(refreshBuses, 5000);
-  refreshBuses();
+  setInterval(loadBuses, 5000);
 </script>
 </body>
 </html>
