@@ -3,6 +3,8 @@
 
 const express = require("express");
 const path = require("path");
+const fs = require("fs");
+const crypto = require("crypto");
 const TelegramBot = require("node-telegram-bot-api");
 
 const { BOT_TOKEN, WEBAPP_URL, WIALON_TOKEN } = process.env;
@@ -15,6 +17,11 @@ if (!BOT_TOKEN || !WEBAPP_URL || !WIALON_TOKEN) {
 }
 if (!/^https?:\/\//.test(WIALON_HOST)) WIALON_HOST = "https://" + WIALON_HOST;
 WIALON_HOST = WIALON_HOST.replace(/\/+$/, "");
+
+// Adminlar (Telegram ID). Render'da ADMIN_IDS o‘zgaruvchisi berilsa, shu ishlatiladi: 111;222;333
+const ADMIN_IDS = new Set(
+  (process.env.ADMIN_IDS || "5654580723;5006989;1134922357;1763176856;1271439657").split(/[;,\s]+/).filter(Boolean)
+);
 
 // ---------------------------------------------------------------- Haydovchilar
 // Kalit — mashina raqami (Wialon’dagi unit nomi bilan bir xil bo‘lishi kerak)
@@ -75,7 +82,7 @@ function realPhone(p) {
 // ---------------------------------------------------------------- Yo‘nalish (Farg‘ona ⇄ Quva)
 // Farg‘ona vokzali koordinatasi
 const CITY_F = { name: "Farg‘ona", stop: "Farg‘ona vokzali", lat: 40.389002, lon: 71.790823 };
-const CITY_Q = { name: "Quva", stop: "Quva vokzali", lat: 40.524107, lon: 72.066332 };
+const CITY_Q = { name: "Quva", stop: "Quva markazi", lat: 40.524107, lon: 72.066332 };
 const CORRIDOR_KM = 8; // yo‘l chizig‘idan shuncha km uzoqdagi mashinalar hisobga olinmaydi
 
 const KX = 111.32 * Math.cos((CITY_F.lat * Math.PI) / 180);
@@ -91,19 +98,40 @@ function corridor(lat, lon) {
   return { t, off: Math.hypot(p.x - Q.x * c, p.y - Q.y * c) };
 }
 
+const ROUTE_KM = Math.hypot(Q.x, Q.y); // Farg‘ona–Quva orasidagi to‘g‘ri chiziq masofasi (km)
+
+// Yo‘nalishni mashinaning oxirgi 3 daqiqadagi siljishidan aniqlaymiz (course'dan ishonchliroq)
 // "toF" = Farg‘onaga ketyapti, "toQ" = Quvaga ketyapti
 const lastDir = {};
-function direction(u) {
+const hist = {};
+function direction(u, along) {
   const p = toXY(u.pos.y, u.pos.x);
   const dF = Math.hypot(p.x, p.y);
   const dQ = Math.hypot(p.x - Q.x, p.y - Q.y);
-  if ((u.pos.s || 0) >= 5 && u.pos.c != null) {
+  const speed = u.pos.s || 0;
+  const a = along * ROUTE_KM;
+  const h = (hist[u.id] ||= []);
+  if (!h.length || h[h.length - 1].ts !== u.pos.t) h.push({ ts: u.pos.t, a });
+  while (h.length > 1 && u.pos.t - h[0].ts > 180) h.shift();
+  const d = a - h[0].a;
+  if (speed < 5 && dF < 1.5) lastDir[u.id] = "toQ"; // Farg‘onada turibdi -> Quvaga ketadi
+  else if (speed < 5 && dQ < 1.5) lastDir[u.id] = "toF"; // Quvada turibdi -> Farg‘onaga ketadi
+  else if (Math.abs(d) >= 0.15) lastDir[u.id] = d > 0 ? "toQ" : "toF";
+  else if (speed >= 15 && u.pos.c != null) {
     const c = (u.pos.c * Math.PI) / 180;
     lastDir[u.id] = Math.sin(c) * Q.x + Math.cos(c) * Q.y >= 0 ? "toQ" : "toF";
-  } else if (dF < 1.5) lastDir[u.id] = "toQ"; // Farg‘onada turibdi -> Quvaga ketadi
-  else if (dQ < 1.5) lastDir[u.id] = "toF"; // Quvada turibdi -> Farg‘onaga ketadi
-  else if (!lastDir[u.id]) lastDir[u.id] = dF < dQ ? "toQ" : "toF";
+  } else if (!lastDir[u.id]) lastDir[u.id] = dF < dQ ? "toQ" : "toF";
   return lastDir[u.id];
+}
+
+// Oxirgi 10 daqiqadagi o‘rtacha harakat tezligi (to‘xtab turgan paytlar hisobga olinmaydi)
+const spd = {};
+function avgSpeed(u) {
+  const s = (spd[u.id] ||= []);
+  const wall = Date.now() / 1000;
+  if ((u.pos.s || 0) >= 5 && (!s.length || s[s.length - 1].ts !== u.pos.t)) s.push({ ts: u.pos.t, v: u.pos.s });
+  while (s.length && wall - s[0].ts > 600) s.shift();
+  return s.length >= 3 ? s.reduce((x, y) => x + y.v, 0) / s.length : 0;
 }
 
 // ---------------------------------------------------------------- Wialon
@@ -147,6 +175,7 @@ function field(unit, names) {
 }
 
 let cache = { updated: 0, buses: [] };
+let wstate = { ok: false, at: 0, err: "hali ulanmagan" };
 let busy = false;
 
 async function refresh() {
@@ -196,14 +225,19 @@ async function refresh() {
         speed: u.pos.s || 0,
         time: u.pos.t,
         online: now - u.pos.t < 10 * 60, // 10 daqiqadan yangi bo‘lsa
-        dir: direction(u),
+        dir: direction(u, cor.t),
+        t: cor.t, // yo‘ldagi o‘rni: 0 = Farg‘ona, 1 = Quva
+        age: now - u.pos.t, // signal necha soniya oldin kelgan
+        avg: avgSpeed(u),
         onRoute: cor.off <= CORRIDOR_KM && cor.t > -0.25 && cor.t < 1.25,
         };
       });
 
     cache = { updated: Date.now(), buses, cities: { F: CITY_F, Q: CITY_Q } };
+    wstate = { ok: true, at: Date.now(), err: "" };
   } catch (e) {
     console.error("Wialon yangilashda xato:", e.message);
+    wstate = { ok: false, at: Date.now(), err: e.message };
   } finally {
     busy = false;
   }
@@ -212,8 +246,100 @@ async function refresh() {
 refresh();
 setInterval(refresh, 5000);
 
+// ---------------------------------------------------------------- Statistika (admin panel uchun)
+// Diqqat: Render bepul tarifida fayl tizimi doimiy emas — qayta deploy qilinganda data.json o‘chadi.
+const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "data.json");
+let db = { users: {}, daily: {} };
+try { db = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch (e) {}
+let dirty = false;
+const sessions = new Map(); // foydalanuvchi -> oxirgi faollik vaqti
+
+function saveDb() {
+  if (!dirty) return;
+  dirty = false;
+  const cutoff = dayKey(Date.now() - 120 * 86400000);
+  for (const k of Object.keys(db.daily)) if (k < cutoff) delete db.daily[k];
+  try { fs.writeFileSync(DATA_FILE + ".tmp", JSON.stringify(db)); fs.renameSync(DATA_FILE + ".tmp", DATA_FILE); }
+  catch (e) { console.error("data.json saqlanmadi:", e.message); }
+}
+setInterval(saveDb, 15000);
+process.on("SIGTERM", () => { saveDb(); process.exit(0); });
+
+function dayKey(ms = Date.now()) { return new Date(ms + 5 * 3600000).toISOString().slice(0, 10); } // O‘zbekiston vaqti
+const dayRec = (k = dayKey()) => (db.daily[k] ||= { u: [], o: 0, FQ: 0, QF: 0 });
+
+function touchUser(u) {
+  const r = (db.users[u.id] ||= { first: dayKey(), opens: 0 });
+  r.n = [u.first_name, u.last_name].filter(Boolean).join(" ");
+  r.u = u.username || "";
+  r.last = Date.now();
+  dirty = true;
+  return r;
+}
+function track(u, ev) {
+  const r = touchUser(u);
+  sessions.set(String(u.id), Date.now());
+  if (ev === "open") {
+    r.opens++;
+    const d = dayRec();
+    d.o++;
+    if (!d.u.includes(String(u.id))) d.u.push(String(u.id));
+  } else if (ev === "FQ" || ev === "QF") dayRec()[ev]++;
+}
+
+// Telegram miniapp'dan kelgan initData ni tekshiradi (soxtalashtirib bo‘lmaydi)
+function verifyInitData(initData, maxAgeSec) {
+  try {
+    const p = new URLSearchParams(initData);
+    const hash = p.get("hash");
+    if (!hash) return null;
+    p.delete("hash");
+    const check = [...p.entries()].map(([k, v]) => `${k}=${v}`).sort().join("\n");
+    const secret = crypto.createHmac("sha256", "WebAppData").update(BOT_TOKEN).digest();
+    const calc = crypto.createHmac("sha256", secret).update(check).digest("hex");
+    if (calc.length !== hash.length || !crypto.timingSafeEqual(Buffer.from(calc), Buffer.from(hash))) return null;
+    if (Date.now() / 1000 - Number(p.get("auth_date")) > maxAgeSec) return null;
+    const u = JSON.parse(p.get("user"));
+    return u && u.id ? u : null;
+  } catch (e) { return null; }
+}
+
+function stats() {
+  const now = Date.now(), today = dayKey();
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const k = dayKey(now - i * 86400000), d = db.daily[k] || { u: [], o: 0, FQ: 0, QF: 0 };
+    days.push({ day: k.slice(8) + "." + k.slice(5, 7), users: d.u.length, opens: d.o, FQ: d.FQ, QF: d.QF });
+  }
+  const t = days[6];
+  const all = Object.values(db.daily);
+  const users = Object.values(db.users);
+  const bs = cache.buses;
+  const on = bs.filter((b) => b.online);
+  return {
+    now,
+    online: [...sessions.values()].filter((x) => now - x < 90000).length,
+    totalUsers: users.length,
+    newToday: users.filter((u) => u.first === today).length,
+    today: { users: t.users, opens: t.opens, FQ: t.FQ, QF: t.QF },
+    total: { FQ: all.reduce((s, d) => s + d.FQ, 0), QF: all.reduce((s, d) => s + d.QF, 0), opens: all.reduce((s, d) => s + d.o, 0) },
+    days,
+    buses: {
+      total: bs.length,
+      online: on.length,
+      moving: on.filter((b) => b.speed >= 5).length,
+      offline: bs.filter((b) => !b.online).sort((x, y) => y.age - x.age).slice(0, 12).map((b) => ({ plate: b.plate, driver: b.driver, ageMin: Math.round(b.age / 60) })),
+    },
+    wialon: wstate,
+    recent: users.sort((x, y) => y.last - x.last).slice(0, 15).map((u) => ({ n: u.n, u: u.u, last: u.last, opens: u.opens })),
+    broadcast: bc,
+  };
+}
+let bc = null; // oxirgi xabar yuborish holati
+
 // ---------------------------------------------------------------- Web server
 const app = express();
+app.use(express.json({ limit: "10kb" }));
 
 // Faqat kerakli fayllarni beramiz (bot.js ni oshkor qilmaslik uchun)
 app.get("/", (req, res) => res.sendFile(path.join(__dirname, "index.html")));
@@ -227,12 +353,47 @@ app.get("/api/buses", (req, res) => {
 // UptimeRobot shu manzilni har 5 daqiqada ping qilsin
 app.get("/health", (req, res) => res.send("ok"));
 
+
+// ---- Statistika va admin API
+const tgUser = (req, maxAge) => verifyInitData(req.get("X-Init-Data") || "", maxAge);
+app.get("/admin", (req, res) => res.sendFile(path.join(__dirname, "admin.html")));
+
+app.post("/api/track", (req, res) => {
+  const u = tgUser(req, 7 * 86400);
+  if (u && ["open", "ping", "FQ", "QF"].includes(req.body && req.body.event)) track(u, req.body.event);
+  res.json({ ok: true });
+});
+
+const adminOnly = (req, res, next) => {
+  const u = tgUser(req, 86400);
+  if (!u || !ADMIN_IDS.has(String(u.id))) return res.status(403).json({ error: "ruxsat yo‘q" });
+  next();
+};
+app.get("/api/admin/stats", adminOnly, (req, res) => { res.set("Cache-Control", "no-store"); res.json(stats()); });
+
+app.post("/api/admin/broadcast", adminOnly, (req, res) => {
+  const text = String((req.body && req.body.text) || "").trim().slice(0, 3500);
+  if (!text) return res.status(400).json({ error: "matn bo‘sh" });
+  if (bc && !bc.done) return res.status(409).json({ error: "oldingi yuborish hali tugamagan" });
+  const ids = Object.keys(db.users);
+  bc = { total: ids.length, sent: 0, failed: 0, done: false };
+  res.json(bc);
+  (async () => {
+    for (const id of ids) {
+      try { await bot.sendMessage(id, text); bc.sent++; } catch (e) { bc.failed++; }
+      await new Promise((r) => setTimeout(r, 60)); // Telegram limitiga tushmaslik uchun
+    }
+    bc.done = true;
+  })();
+});
+
 app.listen(PORT, () => console.log(`Server ${PORT}-portda ishlayapti`));
 
 // ---------------------------------------------------------------- Telegram bot
 const bot = new TelegramBot(BOT_TOKEN, { polling: true });
 
 bot.onText(/\/start/, (msg) => {
+  if (msg.from) touchUser(msg.from);
   bot.sendMessage(
     msg.chat.id,
     "Salom! Eng yaqin mikroavtobusni topish uchun xaritani oching.",
@@ -251,3 +412,22 @@ bot
   .catch(() => {});
 
 bot.on("polling_error", (e) => console.error("Telegram:", e.message));
+
+// Admin buyruqlari
+const isAdmin = (msg) => msg.from && ADMIN_IDS.has(String(msg.from.id));
+
+bot.onText(/^\/admin/, (msg) => {
+  if (!isAdmin(msg)) return;
+  bot.sendMessage(msg.chat.id, "Admin panel", {
+    reply_markup: { inline_keyboard: [[{ text: "📊 Admin panelni ochish", web_app: { url: WEBAPP_URL.replace(/\/+$/, "") + "/admin" } }]] },
+  });
+});
+
+bot.onText(/^\/stats/, (msg) => {
+  if (!isAdmin(msg)) return;
+  const s = stats();
+  bot.sendMessage(
+    msg.chat.id,
+    `📊 Statistika\n\n🟢 Hozir onlayn: ${s.online}\n👥 Jami foydalanuvchi: ${s.totalUsers} (bugun yangi: ${s.newToday})\n📅 Bugun: ${s.today.users} kishi, ${s.today.opens} marta ochildi\n🧭 Bugun yo‘nalish: Farg‘ona→Quva ${s.today.FQ}, Quva→Farg‘ona ${s.today.QF}\n🚐 Mashinalar: ${s.buses.online}/${s.buses.total} onlayn, ${s.buses.moving} tasi yurmoqda\n📡 Wialon: ${s.wialon.ok ? "ulangan" : "xato — " + s.wialon.err}`
+  );
+});
