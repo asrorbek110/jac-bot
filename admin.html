@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Admin panel</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#0b1117;--card:#151d26;--line:rgba(255,255,255,.09);--text:#eef3f7;--muted:#93a1af;--accent:#ffb703;--accent2:#ff8a00;--on:#1a1100;--ok:#3ddc97;--bad:#ff6b6b}
+@media(prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f3f6f9;--card:#fff;--line:rgba(0,0,0,.08);--text:#13202b;--muted:#5d6e7d;--ok:#0f9d63;--bad:#d64545}}
+:root[data-theme="light"]{--bg:#f3f6f9;--card:#fff;--line:rgba(0,0,0,.08);--text:#13202b;--muted:#5d6e7d;--ok:#0f9d63;--bad:#d64545}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:14px 14px calc(30px + env(safe-area-inset-bottom,0px))}
+header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+header h1{flex:1;margin:0;font-size:20px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--muted);box-shadow:0 0 0 0 transparent}
+.dot.ok{background:var(--ok);animation:pulse 2s infinite}.dot.bad{background:var(--bad)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;animation:rise .5s cubic-bezier(.2,.9,.25,1) both}
+.card h2{margin:0 0 10px;font-size:14px;color:var(--muted);font-weight:600}
+.big{font-size:34px;font-weight:900;line-height:1}
+.big.acc{color:var(--accent)}
+.sub{font-size:12px;color:var(--muted);margin-top:6px}
+.wide{grid-column:1/-1}
+.bars{display:flex;align-items:flex-end;gap:8px;height:120px}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:var(--muted)}
+.bar i{display:block;width:100%;min-height:3px;border-radius:8px 8px 3px 3px;background:linear-gradient(var(--accent),var(--accent2));transform-origin:bottom;animation:grow .8s cubic-bezier(.2,.9,.25,1) both}
+.bar b{color:var(--text);font-size:12px;margin-bottom:3px}
+.split{display:flex;height:12px;border-radius:8px;overflow:hidden;background:var(--line);margin:6px 0}
+.split i{display:block;transition:width .6s}
+.row{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.row:first-of-type{border-top:0}
+.row .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .m{color:var(--muted);font-size:12px;white-space:nowrap}
+textarea{width:100%;min-height:90px;resize:vertical;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);padding:10px;font:inherit}
+button{border:0;border-radius:999px;padding:12px 18px;font-weight:700;font-size:14px;color:var(--on);background:linear-gradient(135deg,var(--accent),var(--accent2));cursor:pointer;margin-top:10px}
+button:disabled{opacity:.5}
+#deny{display:none;text-align:center;margin-top:30vh;color:var(--muted)}
+@keyframes rise{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleY(0)}to{transform:none}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 60%,transparent)}100%{box-shadow:0 0 0 10px transparent}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="deny">Bu sahifa faqat adminlar uchun va Telegram ichida ochiladi.</div>
+<main id="app" hidden>
+  <header><h1>📊 Admin panel</h1><span class="dot" id="wd" title="Wialon"></span></header>
+  <div class="grid">
+    <div class="card"><h2>Hozir onlayn</h2><div class="big acc" id="online">–</div><div class="sub">oxirgi 1,5 daqiqada</div></div>
+    <div class="card"><h2>Bugun kirganlar</h2><div class="big" id="tUsers">–</div><div class="sub" id="tOpens"></div></div>
+    <div class="card"><h2>Jami foydalanuvchi</h2><div class="big" id="total">–</div><div class="sub" id="newToday"></div></div>
+    <div class="card"><h2>Mashinalar onlayn</h2><div class="big" id="busOn">–</div><div class="sub" id="busSub"></div></div>
+
+    <div class="card wide"><h2>Oxirgi 7 kun (noyob foydalanuvchilar)</h2><div class="bars" id="bars"></div></div>
+
+    <div class="card wide"><h2>Yo‘nalishlar</h2>
+      <div class="sub" style="margin:0">Bugun</div><div class="split"><i id="s1" style="background:var(--accent)"></i><i id="s2" style="background:#3b82f6"></i></div><div class="sub" id="sTxt"></div>
+      <div class="sub" style="margin-top:12px" id="sTotal"></div>
+    </div>
+
+    <div class="card wide"><h2>Signali yo‘q mashinalar</h2><div id="off"></div></div>
+    <div class="card wide"><h2>Oxirgi foydalanuvchilar</h2><div id="users"></div></div>
+
+    <div class="card wide"><h2>Hammaga xabar yuborish</h2>
+      <textarea id="msg" maxlength="3500" placeholder="Xabar matni…"></textarea>
+      <button id="send">Yuborish</button>
+      <div class="sub" id="bc"></div>
+    </div>
+  </div>
+  <div class="sub" id="status" style="text-align:center;margin-top:14px"></div>
+</main>
+
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); if (tg.colorScheme) document.documentElement.dataset.theme = tg.colorScheme; }
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const H = { "X-Init-Data": (tg && tg.initData) || "" };
+
+function ago(ms) {
+  const m = Math.round((Date.now() - ms) / 60000);
+  return m < 1 ? "hozir" : m < 60 ? m + " daq oldin" : m < 1440 ? Math.round(m / 60) + " soat oldin" : Math.round(m / 1440) + " kun oldin";
+}
+function num(id, v) { $(id).textContent = v; }
+
+function show(s) {
+  $("app").hidden = false;
+  num("online", s.online); num("tUsers", s.today.users); num("tOpens", `${s.today.opens} marta ochildi`);
+  num("total", s.totalUsers); num("newToday", `bugun yangi: ${s.newToday}`);
+  num("busOn", `${s.buses.online}/${s.buses.total}`); num("busSub", `${s.buses.moving} tasi yurmoqda, ${s.buses.online - s.buses.moving} tasi turibdi`);
+  $("wd").className = "dot " + (s.wialon.ok ? "ok" : "bad");
+  $("wd").title = s.wialon.ok ? "Wialon ulangan" : "Wialon xato: " + s.wialon.err;
+
+  const max = Math.max(1, ...s.days.map((d) => d.users));
+  $("bars").innerHTML = s.days.map((d, i) =>
+    `<div class="bar"><b>${d.users}</b><i style="height:${Math.max(3, (d.users / max) * 85)}%;animation-delay:${i * 70}ms"></i><span>${d.day}</span></div>`).join("");
+
+  const t = s.today.FQ + s.today.QF || 1;
+  $("s1").style.width = (s.today.FQ / t) * 100 + "%"; $("s2").style.width = (s.today.QF / t) * 100 + "%";
+  num("sTxt", `Farg‘ona → Quva: ${s.today.FQ}   ·   Quva → Farg‘ona: ${s.today.QF}`);
+  num("sTotal", `Jami: Farg‘ona → Quva ${s.total.FQ}, Quva → Farg‘ona ${s.total.QF}, ochilishlar ${s.total.opens}`);
+
+  $("off").innerHTML = s.buses.offline.length
+    ? s.buses.offline.map((b) => `<div class="row"><span class="n"><b>${esc(b.plate)}</b> ${esc(b.driver)}</span><span class="m">${b.ageMin} daq</span></div>`).join("")
+    : '<div class="sub">Hammasi aloqada ✅</div>';
+  $("users").innerHTML = s.recent.length
+    ? s.recent.map((u) => `<div class="row"><span class="n">${esc(u.n || "Noma’lum")} ${u.u ? `<span class="m">@${esc(u.u)}</span>` : ""}</span><span class="m">${u.opens}× · ${ago(u.last)}</span></div>`).join("")
+    : '<div class="sub">Hali hech kim kirmagan</div>';
+
+  const b = s.broadcast;
+  num("bc", b ? `Oxirgi yuborish: ${b.sent}/${b.total} yetdi, ${b.failed} xato${b.done ? " ✅" : " …yuborilmoqda"}` : "");
+  $("send").disabled = !!(b && !b.done);
+  num("status", "Yangilandi: " + new Date(s.now).toLocaleTimeString("uz-UZ"));
+}
+
+async function load() {
+  try {
+    const r = await fetch("/api/admin/stats", { headers: H });
+    if (r.status === 403) { $("app").hidden = true; $("deny").style.display = "block"; return; }
+    show(await r.json());
+  } catch (e) { num("status", "Aloqa yo‘q, qayta urinilmoqda…"); }
+}
+
+$("send").onclick = async () => {
+  const text = $("msg").value.trim();
+  if (!text || !confirm("Xabar barcha foydalanuvchilarga yuboriladi. Davom etamizmi?")) return;
+  $("send").disabled = true;
+  const r = await fetch("/api/admin/broadcast", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+  if (r.ok) $("msg").value = ""; else num("bc", (await r.json()).error || "Xato");
+  load();
+};
+
+load();
+setInterval(load, 10000);
+</script>
+</body>
+</html>
