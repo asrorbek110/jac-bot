@@ -16,13 +16,21 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
 #map{position:fixed;inset:0}
 .glass{background:var(--panel);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line)}
 
-/* yo‘nalish tanlash */
-#select{position:fixed;left:0;right:0;bottom:0;z-index:1200;padding:70px 14px calc(18px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 60%);transition:transform .7s cubic-bezier(.7,0,.3,1),opacity .5s}
-#select.hide{transform:translateY(120%);opacity:0;pointer-events:none}
-#select h2{margin:0 0 4px;font-size:22px;animation:rise .6s cubic-bezier(.2,.9,.25,1) both}
-#select p{margin:0 0 14px;color:var(--muted);font-size:14px;animation:rise .6s .08s cubic-bezier(.2,.9,.25,1) both}
-.dir{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:18px 18px;border-radius:20px;border:1px solid var(--line);color:var(--text);font-size:19px;font-weight:700;cursor:pointer;background:var(--panel);backdrop-filter:blur(16px);animation:rise .6s cubic-bezier(.2,.9,.25,1) both;transition:transform .15s,border-color .2s}
-.dir:nth-of-type(1){animation-delay:.16s}.dir:nth-of-type(2){animation-delay:.26s}
+/* kirish ekrani */
+#select{position:fixed;inset:0;z-index:1200;display:flex;flex-direction:column;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));overflow:hidden;background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--accent) 22%,var(--bg)),var(--bg) 65%);transition:opacity .8s,transform .9s cubic-bezier(.7,0,.3,1)}
+#select.hide{opacity:0;transform:scale(1.15);pointer-events:none}
+#stage{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+#title{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 .3em;margin:0;font-size:clamp(34px,10.5vw,50px);font-weight:900;line-height:1.1}
+#title .w{display:inline-flex}
+#title .acc{color:var(--accent)}
+#title .sw{color:var(--muted);animation:swing 1.6s ease-in-out 1.4s infinite}
+.ch{display:inline-block;opacity:0;animation:letter .7s cubic-bezier(.2,.9,.25,1) forwards;animation-delay:calc(var(--i)*55ms + .3s)}
+#tag{margin:12px 0 0;color:var(--muted);font-size:16px;animation:rise .8s 1.2s cubic-bezier(.2,.9,.25,1) both}
+#van{width:min(80vw,340px);max-height:30vh;object-fit:contain;margin-top:22px;filter:drop-shadow(0 18px 16px rgba(0,0,0,.45));animation:drive 1.5s cubic-bezier(.2,.9,.25,1) .6s both,bob 3s ease-in-out 2.1s infinite}
+#road{width:100%;height:4px;margin-top:4px;border-radius:4px;opacity:.5;background:repeating-linear-gradient(90deg,var(--muted) 0 22px,transparent 22px 44px);background-size:44px 4px;animation:road .6s linear infinite}
+#pick{margin:0 0 2px;color:var(--muted);font-size:14px;animation:rise .6s 1.4s both}
+.dir{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:18px;border-radius:20px;border:1px solid var(--line);color:var(--text);font-size:19px;font-weight:700;cursor:pointer;background:var(--panel);backdrop-filter:blur(16px);animation:rise .6s cubic-bezier(.2,.9,.25,1) both;transition:transform .15s,border-color .2s}
+.dir[data-t="FQ"]{animation-delay:1.5s}.dir[data-t="QF"]{animation-delay:1.65s}
 .dir:active{transform:scale(.97);border-color:var(--accent)}
 .dir .arrow{flex:1;height:3px;border-radius:3px;position:relative;background:repeating-linear-gradient(90deg,var(--accent) 0 9px,transparent 9px 16px);background-size:32px 3px;animation:march 1s linear infinite}
 .dir .arrow::after{content:"";position:absolute;right:-2px;top:-5px;width:11px;height:11px;border-top:3px solid var(--accent);border-right:3px solid var(--accent);transform:rotate(45deg)}
@@ -59,7 +67,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
 
 /* xarita belgilari */
 .pin{position:relative;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:19px;background:#fff;border:3px solid #3b82f6;box-shadow:0 3px 8px rgba(0,0,0,.4);transition:transform .4s,opacity .4s}
-.pin img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.pin img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:contain;padding:3px;background:#fff}
 .pin.dim{opacity:.5;transform:scale(.8)}
 .pin.near{border-color:var(--accent);transform:scale(1.2)}
 .pin.near::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--accent);animation:ping 1.6s ease-out infinite}
@@ -73,6 +81,11 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
 .leaflet-tooltip{background:var(--panel);color:var(--text);border:1px solid var(--line);font-weight:700}
 path.flow{animation:flow 1s linear infinite}
 
+@keyframes letter{from{opacity:0;transform:translateY(42px) rotate(7deg)}to{opacity:1;transform:none}}
+@keyframes drive{from{transform:translateX(-120vw) skewX(-10deg)}to{transform:none}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes road{to{background-position:-44px 0}}
+@keyframes swing{0%,100%{transform:translateX(-5px)}50%{transform:translateX(5px)}}
 @keyframes rise{from{opacity:0;transform:translateY(34px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes march{to{background-position:32px 0}}
 @keyframes ping{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.9);opacity:0}}
@@ -87,8 +100,13 @@ path.flow{animation:flow 1s linear infinite}
 <div id="pill" class="glass"><b id="pillTxt"></b><button id="change">O‘zgartirish</button></div>
 
 <section id="select">
-  <h2>Qayerga ketmoqchisiz?</h2>
-  <p>Sizga eng yaqin mikroavtobusni ko‘rsatamiz</p>
+  <div id="stage">
+    <h1 id="title"><span class="w" data-o="0">Farg‘ona</span><span class="sw">⇄</span><span class="w acc" data-o="9">Quva</span></h1>
+    <p id="tag">Eng yaqin mikroavtobus qayerda? Real vaqtda ko‘ring</p>
+    <img id="van" src="/jac.png" alt="" onerror="this.remove()">
+    <div id="road"></div>
+  </div>
+  <p id="pick">Yo‘nalishni tanlang</p>
   <button class="dir" data-t="FQ"><span>Farg‘ona</span><span class="arrow"></span><span>Quva</span></button>
   <button class="dir" data-t="QF"><span>Quva</span><span class="arrow"></span><span>Farg‘ona</span></button>
 </section>
@@ -110,7 +128,7 @@ const dark = document.documentElement.dataset.theme ? document.documentElement.d
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-let CITIES = { F: { name: "Farg‘ona", stop: "Farg‘ona vokzali", lat: 40.388917, lon: 71.790797 }, Q: { name: "Quva", lat: 40.5222, lon: 72.0689 } };
+let CITIES = { F: { name: "Farg‘ona", stop: "Farg‘ona vokzali", lat: 40.389002, lon: 71.790823 }, Q: { name: "Quva", stop: "Quva markazi", lat: 40.524107, lon: 72.066332 } };
 const map = L.map("map", { zoomControl: false, attributionControl: false }).setView([40.45, 71.93], 10);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: dark ? "dark-tiles" : "" }).addTo(map);
 L.control.attribution({ prefix: false }).addAttribution("© OpenStreetMap").addTo(map);
@@ -288,6 +306,10 @@ function back() {
   map.flyTo([40.45, 71.93], 10, { duration: 1.2 }); render();
 }
 
+document.querySelectorAll("#title .w").forEach((w) => {
+  const o = +w.dataset.o, t = w.textContent; w.textContent = "";
+  [...t].forEach((c, i) => { const s = document.createElement("span"); s.className = "ch"; s.style.setProperty("--i", o + i); s.textContent = c; w.appendChild(s); });
+});
 document.querySelectorAll(".dir").forEach((b) => (b.onclick = () => choose(b.dataset.t)));
 $("change").onclick = back;
 $("handle").onclick = () => $("sheet").classList.toggle("open");
