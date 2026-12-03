@@ -124,20 +124,26 @@ function direction(u, along) {
   return lastDir[u.id];
 }
 
-// Mashinalarning izi (oxirgi ~80 nuqta). 10 daqiqa turib qolsa, iz tozalanadi.
+// Mashinalarning izi: faqat oxirgi 25 soniya saqlanadi (keyin o‘zi yo‘qoladi)
+const TRAIL_MS = 25000;
 const trails = {};
-const trailAt = {};
 function pushTrail(u) {
+  const now = Date.now();
   const t = (trails[u.id] ||= []);
-  const p = [+u.pos.y.toFixed(5), +u.pos.x.toFixed(5)];
+  while (t.length && now - t[0][2] > TRAIL_MS + 10000) t.shift();
+  const p = [+u.pos.y.toFixed(5), +u.pos.x.toFixed(5), now];
   const last = t[t.length - 1];
   const m = last ? Math.hypot((p[0] - last[0]) * 111320, (p[1] - last[1]) * 111320 * Math.cos((p[0] * Math.PI) / 180)) : 999;
-  if (m > 15) {
-    if (last && Date.now() - (trailAt[u.id] || 0) > 600000) t.length = 0;
-    t.push(p);
-    if (t.length > 80) t.shift();
-    trailAt[u.id] = Date.now();
+  if (m > 15) t.push(p);
+}
+// Brauzerga nuqtalar yoshi (soniya) bilan beriladi, shunda soat farqi xalaqit bermaydi
+function trailsOut() {
+  const now = Date.now(), out = {};
+  for (const id in trails) {
+    const t = trails[id].filter((p) => now - p[2] < TRAIL_MS).map((p) => [p[0], p[1], Math.round((now - p[2]) / 1000)]);
+    if (t.length > 1) out[id] = t;
   }
+  return out;
 }
 
 // Oxirgi 10 daqiqadagi o‘rtacha harakat tezligi (to‘xtab turgan paytlar hisobga olinmaydi)
@@ -364,7 +370,7 @@ app.get("/jac.png", (req, res) => res.sendFile(path.join(__dirname, "jac.png")))
 
 app.get("/api/trails", (req, res) => {
   res.set("Cache-Control", "no-store");
-  res.json(trails);
+  res.json(trailsOut());
 });
 
 app.get("/api/buses", (req, res) => {
