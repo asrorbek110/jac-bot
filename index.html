@@ -221,12 +221,14 @@ function glide(m, lat, lon) {
 }
 const icon = (c) => L.divIcon({ className: "", html: `<div class="pin ${c}"><img src="/jac.png" alt="" onerror="this.replaceWith('🚐')"></div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
 
-// Mashina izi: eski qismi xira, yangi qismi yorqin. Oxiri markerning o‘zida tugaydi.
+// Mashina izi: faqat oxirgi 25 soniya, yangi qismi yorqin va yo‘g‘on, eskisi xira va ingichka
+const TRAIL_MS = 25000;
 function drawTrail(id, head) {
   const T = trailLn[id], t = trails[id];
   if (!T || !t || !head) return;
-  const pts = [...t.slice(0, -1), head];
-  T.a.setLatLngs(pts); T.b.setLatLngs(pts.slice(-14));
+  const now = Date.now(), old = t.slice(0, -1);
+  const part = (ms) => { const p = [...old.filter((q) => now - q[2] < ms), head]; return p.length > 1 ? p : []; };
+  T.a.setLatLngs(part(TRAIL_MS)); T.b.setLatLngs(part(16000)); T.c.setLatLngs(part(8000));
 }
 function syncTrail(b, c) {
   const t = trails[b.id];
@@ -234,13 +236,14 @@ function syncTrail(b, c) {
   let T = trailLn[b.id];
   if (!T) {
     const o = { interactive: false, lineCap: "round", lineJoin: "round", smoothFactor: 1.5 };
-    T = trailLn[b.id] = { a: L.polyline([], o).addTo(map), b: L.polyline([], o).addTo(map), c: null };
+    T = trailLn[b.id] = { a: L.polyline([], o).addTo(map), b: L.polyline([], o).addTo(map), c: L.polyline([], o).addTo(map), k: null };
   }
-  if (T.c !== c) {
-    T.c = c;
-    const hero = c === "near", dim = c === "dim", col = hero ? "#ffb703" : "#3b82f6";
-    T.a.setStyle({ color: col, weight: hero ? 5 : 3, opacity: dim ? 0.12 : hero ? 0.4 : 0.3 });
-    T.b.setStyle({ color: col, weight: hero ? 6 : 4, opacity: dim ? 0.25 : hero ? 0.95 : 0.75 });
+  if (T.k !== c) {
+    T.k = c;
+    const hero = c === "near", dim = c === "dim", col = hero ? "#ffb703" : "#3b82f6", f = dim ? 0.35 : 1;
+    T.a.setStyle({ color: col, weight: hero ? 3 : 2, opacity: 0.2 * f });
+    T.b.setStyle({ color: col, weight: hero ? 4.5 : 3, opacity: 0.45 * f });
+    T.c.setStyle({ color: col, weight: hero ? 6 : 4, opacity: 0.95 * f });
   }
   drawTrail(b.id, markers[b.id].getLatLng());
 }
@@ -250,7 +253,7 @@ function popupHtml(b) {
 function syncMarkers(all, near, ok) {
   const ids = new Set(all.map((b) => b.id));
   for (const id in markers) if (!ids.has(+id)) { map.removeLayer(markers[id]); delete markers[id]; }
-  for (const id in trailLn) if (!ids.has(+id)) { map.removeLayer(trailLn[id].a); map.removeLayer(trailLn[id].b); delete trailLn[id]; }
+  for (const id in trailLn) if (!ids.has(+id)) { map.removeLayer(trailLn[id].a); map.removeLayer(trailLn[id].b); map.removeLayer(trailLn[id].c); delete trailLn[id]; }
   for (const b of all) {
     const c = trip ? (b.id === near ? "near" : ok.has(b.id) ? "" : "dim") : "";
     let m = markers[b.id];
@@ -376,8 +379,10 @@ async function load() {
     const j = await (await fetch("/api/buses", { cache: "no-store" })).json();
     buses = j.buses || [];
     for (const b of buses) {
-      const t = (trails[b.id] ||= []), l = t[t.length - 1];
-      if (!l || hav(l[0], l[1], b.lat, b.lon) > 0.015) { t.push([b.lat, b.lon]); if (t.length > 80) t.shift(); }
+      const now = Date.now(), t = (trails[b.id] ||= []);
+      while (t.length && now - t[0][2] > TRAIL_MS + 10000) t.shift();
+      const l = t[t.length - 1];
+      if (!l || hav(l[0], l[1], b.lat, b.lon) > 0.015) t.push([b.lat, b.lon, now]);
     }
     if (j.cities) CITIES = j.cities;
     render();
@@ -390,7 +395,7 @@ function track(ev) {
 track("open");
 setInterval(() => document.visibilityState === "visible" && track("ping"), 30000);
 startGeo();
-fetch("/api/trails").then((r) => r.json()).then((j) => { trails = j; }).catch(() => {}).finally(load);
+fetch("/api/trails").then((r) => r.json()).then((j) => { const n = Date.now(); for (const id in j) trails[id] = j[id].map((p) => [p[0], p[1], n - p[2] * 1000]); }).catch(() => {}).finally(load);
 setInterval(load, 5000);
 </script>
 </body>
