@@ -12,7 +12,6 @@
     body, html { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
     #map { height: 100%; width: 100%; }
 
-    /* Kirish ekrani */
     #welcome-screen {
       position: fixed; inset: 0;
       background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
@@ -48,7 +47,6 @@
       background: #e8eaf6; color: #1a237e; padding: 6px 12px; border-radius: 10px; font-size: 15px;
     }
 
-    /* Yuqoridagi yo'nalish almashtirish paneli */
     #top-bar {
       position: fixed; top: 12px; left: 12px; right: 12px; z-index: 1000;
       display: flex; gap: 8px; background: rgba(255,255,255,0.95);
@@ -63,7 +61,6 @@
       background: #1976d2; color: #fff; box-shadow: 0 2px 8px rgba(25,118,210,0.4);
     }
 
-    /* Mashina ikonkasi silliq harakati */
     .leaflet-marker-icon {
       transition: transform 1.2s linear;
     }
@@ -82,7 +79,6 @@
       100% { transform: scale(1.35); opacity: 0; }
     }
 
-    /* Pastki oyna */
     #nearest-box {
       position: fixed; bottom: 15px; left: 15px; right: 15px;
       background: #ffffff; padding: 16px; border-radius: 16px;
@@ -100,7 +96,6 @@
 </head>
 <body>
 
-<!-- Kirish oynasi -->
 <div id="welcome-screen">
   <div class="logo-circle">🚐</div>
   <h1 class="welcome-title">Yo'nalishni tanlang</h1>
@@ -117,7 +112,6 @@
   </button>
 </div>
 
-<!-- Yuqoridagi yo'nalish almashtirgich -->
 <div id="top-bar">
   <button id="btn-qf" class="tab-btn" onclick="selectDirection('quva_fargona')">Quva ➔ Farg'ona</button>
   <button id="btn-fq" class="tab-btn" onclick="selectDirection('fargona_quva')">Farg'ona ➔ Quva</button>
@@ -130,7 +124,7 @@
   const tg = window.Telegram.WebApp;
   tg.expand();
 
-  const map = L.map('map', { zoomControl: false }).setView([40.45, 71.92], 11);
+  const map = L.map('map', { zoomControl: false }).setView(new Array(40.45, 71.92), 11);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© OpenStreetMap'
   }).addTo(map);
@@ -140,13 +134,13 @@
     fargona: { lat: 40.386, lng: 71.786, label: "Farg'ona markazi" }
   };
 
-  const ROUTE_POINTS = [
-    [40.386, 71.786],
-    [40.415, 71.845],
-    [40.455, 71.920],
-    [40.495, 72.005],
-    [40.522, 72.072]
-  ];
+  const ROUTE_POINTS = new Array(
+    new Array(40.386, 71.786),
+    new Array(40.415, 71.845),
+    new Array(40.455, 71.920),
+    new Array(40.495, 72.005),
+    new Array(40.522, 72.072)
+  );
 
   L.polyline(ROUTE_POINTS, { color: '#1976d2', weight: 4, opacity: 0.65, dashArray: '8, 8' }).addTo(map);
 
@@ -160,8 +154,8 @@
       <span style="display:none;font-size:22px;">🚐</span>
     </div>`,
     className: '',
-    iconSize:,
-    iconAnchor: [21, 21]
+    iconSize: new Array(42, 42),
+    iconAnchor: new Array(21, 21)
   });
 
   function selectDirection(dir) {
@@ -173,9 +167,9 @@
     document.getElementById('btn-fq').classList.toggle('active', dir === 'fargona_quva');
 
     if (dir === 'quva_fargona') {
-      map.flyTo([40.49, 72.01], 12, { duration: 1.2 });
+      map.flyTo(new Array(40.49, 72.01), 12, { duration: 1.2 });
     } else {
-      map.flyTo([40.41, 71.84], 12, { duration: 1.2 });
+      map.flyTo(new Array(40.41, 71.84), 12, { duration: 1.2 });
     }
     updateBuses();
   }
@@ -225,9 +219,9 @@
         `;
 
         if (busMarkers[b.id]) {
-          busMarkers[b.id].setLatLng([b.lat, b.lng]).setPopupContent(popupHtml);
+          busMarkers[b.id].setLatLng(new Array(b.lat, b.lng)).setPopupContent(popupHtml);
         } else {
-          busMarkers[b.id] = L.marker([b.lat, b.lng], { icon: busIcon }).addTo(map).bindPopup(popupHtml);
+          busMarkers[b.id] = L.marker(new Array(b.lat, b.lng), { icon: busIcon }).addTo(map).bindPopup(popupHtml);
         }
 
         if (!nearest || mins < nearest.mins) {
