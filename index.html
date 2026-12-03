@@ -136,6 +136,7 @@ const map = L.map("map", { zoomControl: false, attributionControl: false }).setV
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: dark ? "dark-tiles" : "" }).addTo(map);
 L.control.attribution({ prefix: false }).addAttribution("© OpenStreetMap").addTo(map);
 
+let trails = {}, trailLn = {};
 let selectedId = null, trip = null, buses = [], me = null, markers = {}, tgtMk = null, routeLn = null;
 let etaCache = {}, lastOsrm = 0, lastRoute = 0, routeFor = null, fitted = false, geoOn = false;
 const org = () => CITIES[trip === "FQ" ? "F" : "Q"];
@@ -213,23 +214,49 @@ function glide(m, lat, lon) {
   const step = (t) => {
     const k = Math.min(1, (t - t0) / 4800);
     m.setLatLng([a.lat + (b.lat - a.lat) * k, a.lng + (b.lng - a.lng) * k]);
+    drawTrail(m._id, m.getLatLng());
     if (k < 1) m._r = requestAnimationFrame(step);
   };
   m._r = requestAnimationFrame(step);
 }
 const icon = (c) => L.divIcon({ className: "", html: `<div class="pin ${c}"><img src="/jac.png" alt="" onerror="this.replaceWith('🚐')"></div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
 
+// Mashina izi: eski qismi xira, yangi qismi yorqin. Oxiri markerning o‘zida tugaydi.
+function drawTrail(id, head) {
+  const T = trailLn[id], t = trails[id];
+  if (!T || !t || !head) return;
+  const pts = [...t.slice(0, -1), head];
+  T.a.setLatLngs(pts); T.b.setLatLngs(pts.slice(-14));
+}
+function syncTrail(b, c) {
+  const t = trails[b.id];
+  if (!t || t.length < 2) return;
+  let T = trailLn[b.id];
+  if (!T) {
+    const o = { interactive: false, lineCap: "round", lineJoin: "round", smoothFactor: 1.5 };
+    T = trailLn[b.id] = { a: L.polyline([], o).addTo(map), b: L.polyline([], o).addTo(map), c: null };
+  }
+  if (T.c !== c) {
+    T.c = c;
+    const hero = c === "near", dim = c === "dim", col = hero ? "#ffb703" : "#3b82f6";
+    T.a.setStyle({ color: col, weight: hero ? 5 : 3, opacity: dim ? 0.12 : hero ? 0.4 : 0.3 });
+    T.b.setStyle({ color: col, weight: hero ? 6 : 4, opacity: dim ? 0.25 : hero ? 0.95 : 0.75 });
+  }
+  drawTrail(b.id, markers[b.id].getLatLng());
+}
 function popupHtml(b) {
   return `<div class="pp"><b>${esc(b.plate)}</b><div>${esc(b.driver || "Haydovchi ko‘rsatilmagan")}</div><div class="sub">${Math.round(b.speed)} km/soat</div>${b.phone ? `<a href="tel:${esc(b.phone)}">📞 ${esc(b.phone)}</a>` : ""}</div>`;
 }
 function syncMarkers(all, near, ok) {
   const ids = new Set(all.map((b) => b.id));
   for (const id in markers) if (!ids.has(+id)) { map.removeLayer(markers[id]); delete markers[id]; }
+  for (const id in trailLn) if (!ids.has(+id)) { map.removeLayer(trailLn[id].a); map.removeLayer(trailLn[id].b); delete trailLn[id]; }
   for (const b of all) {
     const c = trip ? (b.id === near ? "near" : ok.has(b.id) ? "" : "dim") : "";
     let m = markers[b.id];
-    if (!m) { m = markers[b.id] = L.marker([b.lat, b.lon], { icon: icon(c) }).addTo(map).on("click", () => selectBus(b.id)); m._c = c; }
+    if (!m) { m = markers[b.id] = L.marker([b.lat, b.lon], { icon: icon(c) }).addTo(map).on("click", () => selectBus(b.id)); m._c = c; m._id = b.id; }
     else { if (m._c !== c) { m.setIcon(icon(c)); m._c = c; } glide(m, b.lat, b.lon); }
+    syncTrail(b, c);
     m.setZIndexOffset(c === "near" ? 1000 : 0);
   }
 }
@@ -348,6 +375,10 @@ async function load() {
   try {
     const j = await (await fetch("/api/buses", { cache: "no-store" })).json();
     buses = j.buses || [];
+    for (const b of buses) {
+      const t = (trails[b.id] ||= []), l = t[t.length - 1];
+      if (!l || hav(l[0], l[1], b.lat, b.lon) > 0.015) { t.push([b.lat, b.lon]); if (t.length > 80) t.shift(); }
+    }
     if (j.cities) CITIES = j.cities;
     render();
   } catch (e) {}
@@ -359,7 +390,7 @@ function track(ev) {
 track("open");
 setInterval(() => document.visibilityState === "visible" && track("ping"), 30000);
 startGeo();
-load();
+fetch("/api/trails").then((r) => r.json()).then((j) => { trails = j; }).catch(() => {}).finally(load);
 setInterval(load, 5000);
 </script>
 </body>
