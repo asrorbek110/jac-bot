@@ -1,141 +1,216 @@
-const express = require('express');
-const TelegramBot = require('node-telegram-bot-api');
-const path = require('path');
+// bot.js — Telegram bot + Wialon + web server (Render uchun)
+// Kerakli Environment Variables: BOT_TOKEN, WEBAPP_URL, WIALON_HOST, WIALON_TOKEN
 
-const BOT_TOKEN = process.env.BOT_TOKEN;
-const WEBAPP_URL = process.env.WEBAPP_URL;
-const WIALON_HOST = process.env.WIALON_HOST;
-const WIALON_TOKEN = process.env.WIALON_TOKEN;
+const express = require("express");
+const path = require("path");
+const TelegramBot = require("node-telegram-bot-api");
 
-// ADMINLAR RO'YXATI:
-const ADMIN_IDS = new Array(5654580723, 5006989, 1134922357, 1763176856, 1271439657);
+const { BOT_TOKEN, WEBAPP_URL, WIALON_TOKEN } = process.env;
+let WIALON_HOST = process.env.WIALON_HOST || "https://hst-api.wialon.com";
+const PORT = process.env.PORT || 3000;
 
+if (!BOT_TOKEN || !WEBAPP_URL || !WIALON_TOKEN) {
+  console.error("BOT_TOKEN, WEBAPP_URL va WIALON_TOKEN o‘rnatilmagan!");
+  process.exit(1);
+}
+if (!/^https?:\/\//.test(WIALON_HOST)) WIALON_HOST = "https://" + WIALON_HOST;
+WIALON_HOST = WIALON_HOST.replace(/\/+$/, "");
 
-// BARCHA MASHINALAR RO'YXATI:
-const DRIVER_CONTACTS = {
-  "40S799JB": { name: "JAC (40 S 799 JB)", phone: "" },
-  "40H774KA": { name: "Lochinbek (40 H 774 KA)", phone: "" },
-  "40U527UB": { name: "JAC (40 U 527 UB)", phone: "" },
-  "40O070OH": { name: "JAC (40 O 070 OH)", phone: "" },
-  "40N294NN": { name: "JAC (40 N 294 NN)", phone: "" },
-  "40F433SB": { name: "JAC (40 F 433 SB)", phone: "+998916731564" },
-  "40D432UB": { name: "JAC (40 D 432 UB)", phone: "+998916527176" },
-  "40983OCA": { name: "Jumaboy (40 983 OCA)", phone: "" },
-  "40970OCA": { name: "Avazbek (40 970 OCA)", phone: "" },
-  "40908OCA": { name: "Temur (40 908 OCA)", phone: "" },
-  "40502RCA": { name: "Ilhomjon (40 502 RCA)", phone: "" },
-  "40474TBA": { name: "JAC (40 474 TBA)", phone: "" },
-  "40376RCA": { name: "Nuriddin (40 376 RCA)", phone: "" },
-  "40371RCA": { name: "Ganijon (40 371 RCA)", phone: "" },
-  "40318RCA": { name: "Shuhrat (40 318 RCA)", phone: "" },
-  "40316RCA": { name: "Azizhon (40 316 RCA)", phone: "" },
-  "40298RCA": { name: "Yahyo (40 298 RCA)", phone: "" },
-  "40296RCA": { name: "Sharobidin (40 296 RCA)", phone: "" },
-  "40287RCA": { name: "Doniyorjon (40 287 RCA)", phone: "" },
-  "40274RCA": { name: "Zoirjon (40 274 RCA)", phone: "" },
-  "40260RCA": { name: "Umidjon (40 260 RCA)", phone: "" },
-  "40209RCA": { name: "Zoirjon (40 209 RCA)", phone: "" },
-  "40194RCA": { name: "Sherali (40 194 RCA)", phone: "" },
-  "40183RCA": { name: "Foziljon (40 183 RCA)", phone: "" },
-  "40146RCA": { name: "Ibaydullo (40 146 RCA)", phone: "" },
-  "40127RCA": { name: "Javlonbek (40 127 RCA)", phone: "" },
-  "40089RCA": { name: "Bahtiyor (40 089 RCA)", phone: "" },
-  "40061RCA": { name: "Bahrom (40 061 RCA)", phone: "" },
-  "40056RCA": { name: "Fazlidin (40 056 RCA)", phone: "" }
+// ---------------------------------------------------------------- Haydovchilar
+// Kalit — mashina raqami (Wialon’dagi unit nomi bilan bir xil bo‘lishi kerak)
+const DRIVERS = {
+  "40S799JB": { name: "Ism", phone: "+998 xx xxx xx xx" },
+  "40H774KA": { name: "Lochinbek", phone: "+998 xx xxx xx xx" },
+  "40U527UB": { name: "Ism", phone: "+998 xx xxx xx xx" },
+  "40O070OH": { name: "Ism", phone: "+998 xx xxx xx xx" },
+  "40N294NN": { name: "Ism", phone: "+998900000000" },
+  "40F433SB": { name: "Ism", phone: "+998 91 673 15 64" },
+  "40D432UB": { name: "Ism", phone: "+998 91 652 71 76" },
+  "40983OCA": { name: "Jumaboy", phone: "+998900000000" },
+  "40970OCA": { name: "Avazbek", phone: "+998900000000" },
+  "40908OCA": { name: "Temur", phone: "+998900000000" },
+  "40502RCA": { name: "Ilhomjon", phone: "+998900000000" },
+  "40474TBA": { name: "Ism", phone: "+998900000000" },
+  "40376RCA": { name: "Nuriddin", phone: "+998900000000" },
+  "40371RCA": { name: "Ganijon", phone: "+998900000000" },
+  "40318RCA": { name: "Shuhrat", phone: "+998900000000" },
+  "40316RCA": { name: "Azizhon", phone: "+998900000000" },
+  "40298RCA": { name: "YahYo", phone: "+998900000000" },
+  "40296RCA": { name: "Sharobidin", phone: "+998900000000" },
+  "40287RCA": { name: "doniyorjon", phone: "+998900000000" },
+  "40274RCA": { name: "Zoirjon", phone: "+998900000000" },
+  "40260RCA": { name: "Umidjon", phone: "+998900000000" },
+  "40209RCA": { name: "Zoirjon", phone: "+998900000000" },
+  "40194RCA": { name: "Sherali", phone: "+998900000000" },
+  "40183RCA": { name: "Foziljon", phone: "+998900000000" },
+  "40146RCA": { name: "Ibaydullo", phone: "+998900000000" },
+  "40127RCA": { name: "Javlonbek", phone: "+998900000000" },
+  "40089RCA": { name: "Bahtiyor", phone: "+998900000000" },
+  "40061RCA": { name: "Bahrom", phone: "+998900000000" },
+  "40056RCA": { name: "Fazlidin", phone: "+998900000000" },
 };
 
-const app = express();
-const bot = new TelegramBot(BOT_TOKEN, { polling: true });
+// Raqamni solishtirish uchun tozalash: bo‘shliq, tire va h.k. olib tashlanadi
+const norm = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
-let cachedBuses = [];
-const usersMap = new Map();
-let mapOpensToday = 0;
+const DRIVERS_BY_PLATE = {};
+for (const [plate, d] of Object.entries(DRIVERS)) DRIVERS_BY_PLATE[norm(plate)] = { plate, ...d };
 
-async function fetchWialonUnits() {
+// Unit nomi "40 983 OCA", "40983OCA Damas" kabi bo‘lsa ham topadi
+function findDriver(unitName) {
+  const n = norm(unitName);
+  if (DRIVERS_BY_PLATE[n]) return DRIVERS_BY_PLATE[n];
+  for (const key of Object.keys(DRIVERS_BY_PLATE)) if (n.includes(key)) return DRIVERS_BY_PLATE[key];
+  return null;
+}
+
+// "+998 xx xxx..." yoki "+998900000000" kabi to‘ldirilmagan raqamlarni o‘tkazib yuboramiz
+function realPhone(p) {
+  const digits = String(p || "").replace(/\D/g, "");
+  if (digits.length !== 12 || !digits.startsWith("998")) return "";
+  if (digits === "998900000000" || /^998(\d)\1{8}$/.test(digits)) return "";
+  return "+" + digits;
+}
+
+// ---------------------------------------------------------------- Wialon
+let sid = null;
+
+async function wialon(svc, params, retry = true) {
+  const body = new URLSearchParams({ svc, params: JSON.stringify(params) });
+  if (sid && svc !== "token/login") body.set("sid", sid);
+
+  const res = await fetch(`${WIALON_HOST}/wialon/ajax.html`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+  });
+  const data = await res.json();
+
+  if (data && typeof data === "object" && data.error) {
+    // 1 = sessiya tugagan -> qayta kiramiz
+    if (data.error === 1 && retry && svc !== "token/login") {
+      await login();
+      return wialon(svc, params, false);
+    }
+    throw new Error(`Wialon xatosi ${data.error} (${svc})`);
+  }
+  return data;
+}
+
+async function login() {
+  const d = await wialon("token/login", { token: WIALON_TOKEN });
+  sid = d.eid;
+  console.log("Wialon’ga kirildi");
+}
+
+// Custom field qiymatini nomi bo‘yicha olish (Wialon’da unit -> Custom fields)
+function field(unit, names) {
+  const flds = unit.flds || {};
+  for (const f of Object.values(flds)) {
+    if (names.includes(String(f.n).trim().toLowerCase())) return String(f.v || "").trim();
+  }
+  return "";
+}
+
+let cache = { updated: 0, buses: [] };
+let busy = false;
+
+async function refresh() {
+  if (busy) return;
+  busy = true;
   try {
-    const loginRes = await fetch(`${WIALON_HOST}/wialon/ajax.html?svc=token/login&params=${encodeURIComponent(JSON.stringify({ token: WIALON_TOKEN }))}`);
-    const loginData = await loginRes.json();
-    if (!loginData.eid) return;
+    if (!sid) await login();
 
-    const searchParams = {
+    // 1 = asosiy, 8 = custom fields, 1024 = oxirgi xabar va pozitsiya
+    const units = await wialon("core/search_items", {
       spec: { itemsType: "avl_unit", propName: "sys_name", propValueMask: "*", sortType: "sys_name" },
       force: 1,
-      flags: 1025,
+      flags: 1 | 8 | 1024,
       from: 0,
-      to: 50
-    };
+      to: 0,
+    });
 
-    const unitsRes = await fetch(`${WIALON_HOST}/wialon/ajax.html?svc=core/search_items&params=${encodeURIComponent(JSON.stringify(searchParams))}&sid=${loginData.eid}`);
-    const unitsData = await unitsRes.json();
+    // Guruhlar = marshrutlar (masalan "Farg‘ona → Toshkent")
+    const groups = await wialon("core/search_items", {
+      spec: { itemsType: "avl_unit_group", propName: "sys_name", propValueMask: "*", sortType: "sys_name" },
+      force: 1,
+      flags: 1,
+      from: 0,
+      to: 0,
+    });
 
-    if (unitsData.items) {
-      cachedBuses = unitsData.items
-        .filter(u => u.pos && u.pos.y && u.pos.x)
-        .map(u => {
-          const cleanKey = u.nm.replace(/\s+/g, '').toUpperCase();
-          const matchedKey = Object.keys(DRIVER_CONTACTS).find(k => cleanKey.includes(k.replace(/\s+/g, '').toUpperCase()));
-          const info = matchedKey ? DRIVER_CONTACTS[matchedKey] : null;
-          const normalizedName = u.nm.replace(/Газель|Asiastar/gi, 'JAC').trim();
-
-          return {
-            id: u.id,
-            name: info ? info.name : normalizedName,
-            phone: info ? info.phone : "",
-            lat: u.pos.y,
-            lng: u.pos.x,
-            lastTime: u.pos.t * 1000
-          };
-        });
+    const routesByUnit = {};
+    for (const g of groups.items || []) {
+      for (const id of g.u || []) (routesByUnit[id] ||= []).push(g.nm);
     }
-  } catch (err) {
-    console.error("Wialon xatosi:", err.message);
+
+    const now = Math.floor(Date.now() / 1000);
+    const buses = (units.items || [])
+      .filter((u) => u.pos && typeof u.pos.y === "number")
+      .map((u) => {
+        const d = findDriver(u.nm);
+        return {
+        id: u.id,
+        name: u.nm, // Wialon’dagi unit nomi
+        plate: d ? d.plate : u.nm,
+        driver: d ? d.name : field(u, ["haydovchi", "driver", "водитель"]),
+        phone: d ? realPhone(d.phone) : "",
+        routes: routesByUnit[u.id] || [],
+        lat: u.pos.y,
+        lon: u.pos.x,
+        speed: u.pos.s || 0,
+        time: u.pos.t,
+        online: now - u.pos.t < 10 * 60, // 10 daqiqadan yangi bo‘lsa
+        };
+      });
+
+    cache = { updated: Date.now(), buses };
+  } catch (e) {
+    console.error("Wialon yangilashda xato:", e.message);
+  } finally {
+    busy = false;
   }
 }
 
-setInterval(fetchWialonUnits, 5000);
-fetchWialonUnits();
+refresh();
+setInterval(refresh, 5000);
 
-app.get('/', (req, res) => {
-  mapOpensToday++;
-  res.sendFile(path.join(__dirname, 'index.html'));
+// ---------------------------------------------------------------- Web server
+const app = express();
+
+// Faqat kerakli fayllarni beramiz (bot.js ni oshkor qilmaslik uchun)
+app.get("/", (req, res) => res.sendFile(path.join(__dirname, "index.html")));
+app.get("/jac.png", (req, res) => res.sendFile(path.join(__dirname, "jac.png")));
+
+app.get("/api/buses", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json(cache);
 });
-app.get('/jac.png', (req, res) => res.sendFile(path.join(__dirname, 'jac.png')));
-app.get('/api/buses', (req, res) => res.json(cachedBuses));
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`Server ${PORT}-portda ishlamoqda`));
+// UptimeRobot shu manzilni har 5 daqiqada ping qilsin
+app.get("/health", (req, res) => res.send("ok"));
+
+app.listen(PORT, () => console.log(`Server ${PORT}-portda ishlayapti`));
+
+// ---------------------------------------------------------------- Telegram bot
+const bot = new TelegramBot(BOT_TOKEN, { polling: true });
 
 bot.onText(/\/start/, (msg) => {
-  const u = msg.from;
-  usersMap.set(u.id, {
-    name: [u.first_name, u.last_name].filter(Boolean).join(' '),
-    username: u.username ? `@${u.username}` : 'yo‘q',
-    lastSeen: new Date().toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent' })
-  });
-
-  bot.sendMessage(msg.chat.id, "Farg'ona — Quva JAC mikroavtobuslarini kuzatish uchun xaritani oching:", {
-    reply_markup: {
-      inline_keyboard: [[{ text: "🚐 Xaritani ochish", web_app: { url: WEBAPP_URL } }]]
+  bot.sendMessage(
+    msg.chat.id,
+    "Salom! Eng yaqin mikroavtobusni topish uchun xaritani oching.",
+    {
+      reply_markup: {
+        inline_keyboard: [[{ text: "🚐 Mikroavtobuslarni ko‘rish", web_app: { url: WEBAPP_URL } }]],
+      },
     }
-  });
+  );
 });
 
-// ADMIN PANEL (/admin)
-bot.onText(/\/admin/, (msg) => {
-  if (!ADMIN_IDS.includes(msg.chat.id)) return;
+bot
+  .setChatMenuButton({
+    menu_button: JSON.stringify({ type: "web_app", text: "Xarita", web_app: { url: WEBAPP_URL } }),
+  })
+  .catch(() => {});
 
-  const recentUsers = Array.from(usersMap.values())
-    .slice(-10)
-    .map((u, i) => `${i + 1}. <b>${u.name}</b> (${u.username}) — ${u.lastSeen}`)
-    .join('\n') || "Hali foydalanuvchilar yo'q";
-
-  const report =
-    `📊 <b>ADMIN PANEL — STATISTIKA</b>\n\n` +
-    `👥 Jami foydalanuvchilar: <b>${usersMap.size} kishi</b>\n` +
-    `🗺 Xarita ochilishlar soni: <b>${mapOpensToday} marta</b>\n` +
-    `🚐 Wialon'dagi mashinalar: <b>${cachedBuses.length} ta</b>\n\n` +
-    `🕒 <b>Oxirgi kirganlar:</b>\n${recentUsers}`;
-
-  bot.sendMessage(msg.chat.id, report, { parse_mode: 'HTML' });
-});
-
+bot.on("polling_error", (e) => console.error("Telegram:", e.message));
