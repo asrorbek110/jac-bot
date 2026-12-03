@@ -2,50 +2,36 @@
 <html lang="uz">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Farg'ona — Quva JAC</title>
   <script src="https://telegram.org"></script>
   <link rel="stylesheet" href="https://unpkg.com" />
   <script src="https://unpkg.com"></script>
   <style>
-    * { box-sizing: border-box; }
-    body, html { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
-    #map { height: 100%; width: 100%; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body, html { margin: 0; padding: 0; height: 100%; font-family: sans-serif; overflow: hidden; }
+    #map { height: 100%; width: 100%; z-index: 1; }
 
     #welcome-screen {
       position: fixed; inset: 0;
       background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 24px; z-index: 2000; color: #fff;
-      transition: opacity 0.45s ease, transform 0.45s ease;
-    }
-    #welcome-screen.hidden {
-      opacity: 0; pointer-events: none; transform: scale(1.05);
+      padding: 24px; z-index: 9999; color: #fff;
+      transition: opacity 0.35s ease;
     }
     .logo-circle {
-      width: 84px; height: 84px; background: rgba(255,255,255,0.12);
+      width: 80px; height: 80px; background: rgba(255,255,255,0.15);
       border-radius: 50%; display: flex; align-items: center; justify-content: center;
-      font-size: 42px; margin-bottom: 16px;
-      animation: floatAnim 2.5s ease-in-out infinite;
+      font-size: 40px; margin-bottom: 16px;
     }
-    @keyframes floatAnim {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-8px); }
-    }
-    .welcome-title { font-size: 24px; font-weight: 700; margin: 0 0 8px; text-align: center; }
-    .welcome-sub { font-size: 14px; color: #cfd8dc; margin: 0 0 28px; text-align: center; }
     .route-btn {
       width: 100%; max-width: 340px; padding: 18px 20px; margin-bottom: 14px;
       background: #ffffff; color: #1a237e; border: none; border-radius: 16px;
       font-size: 18px; font-weight: 700; cursor: pointer;
       display: flex; align-items: center; justify-content: space-between;
       box-shadow: 0 8px 20px rgba(0,0,0,0.25);
-      transition: transform 0.2s ease;
     }
-    .route-btn:active { transform: scale(0.96); }
-    .route-arrow {
-      background: #e8eaf6; color: #1a237e; padding: 6px 12px; border-radius: 10px; font-size: 15px;
-    }
+    .route-arrow { background: #e8eaf6; padding: 6px 12px; border-radius: 10px; font-size: 14px; }
 
     #top-bar {
       position: fixed; top: 12px; left: 12px; right: 12px; z-index: 1000;
@@ -55,42 +41,25 @@
     .tab-btn {
       flex: 1; padding: 10px 8px; border: none; border-radius: 10px;
       font-size: 13px; font-weight: 700; cursor: pointer; background: transparent; color: #555;
-      transition: all 0.25s ease;
     }
-    .tab-btn.active {
-      background: #1976d2; color: #fff; box-shadow: 0 2px 8px rgba(25,118,210,0.4);
-    }
+    .tab-btn.active { background: #1976d2; color: #fff; }
 
-    .leaflet-marker-icon {
-      transition: transform 1.2s linear;
-    }
-    .bus-badge {
-      width: 42px; height: 42px; background: #fff; border: 2.5px solid #1976d2;
+    .bus-pin {
+      width: 38px; height: 38px; background: #ffffff; border: 3px solid #1976d2;
       border-radius: 50%; display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 3px 10px rgba(0,0,0,0.3); position: relative;
-    }
-    .bus-pulse {
-      position: absolute; inset: -6px; border-radius: 50%;
-      border: 2px solid #1976d2; opacity: 0;
-      animation: pulseRing 2s infinite;
-    }
-    @keyframes pulseRing {
-      0% { transform: scale(0.85); opacity: 0.7; }
-      100% { transform: scale(1.35); opacity: 0; }
+      font-size: 20px; box-shadow: 0 3px 10px rgba(0,0,0,0.35);
     }
 
     #nearest-box {
       position: fixed; bottom: 15px; left: 15px; right: 15px;
       background: #ffffff; padding: 16px; border-radius: 16px;
       box-shadow: 0 6px 24px rgba(0,0,0,0.22); z-index: 1000;
-      text-align: center; font-size: 15px;
-      display: none;
+      text-align: center; font-size: 15px; display: none;
     }
     .btn-call {
       display: inline-block; margin-top: 10px; padding: 10px 20px;
       background: #28a745; color: #fff; text-decoration: none;
       border-radius: 10px; font-weight: bold; font-size: 14px;
-      box-shadow: 0 3px 10px rgba(40,167,69,0.35);
     }
   </style>
 </head>
@@ -98,33 +67,32 @@
 
 <div id="welcome-screen">
   <div class="logo-circle">🚐</div>
-  <h1 class="welcome-title">Yo'nalishni tanlang</h1>
-  <p class="welcome-sub">Jonli xaritada JAC mikroavtobuslarini kuzating</p>
+  <h2 style="margin:0 0 8px;">Yo'nalishni tanlang</h2>
+  <p style="margin:0 0 24px; color:#cfd8dc; font-size:14px;">Jonli xaritada mikroavtobuslarni kuzating</p>
 
-  <button class="route-btn" onclick="selectDirection('quva_fargona')">
+  <button type="button" id="welcome-qf" class="route-btn">
     <span>Quva ➔ Farg'ona</span>
     <span class="route-arrow">Tanlash</span>
   </button>
 
-  <button class="route-btn" onclick="selectDirection('fargona_quva')">
+  <button type="button" id="welcome-fq" class="route-btn">
     <span>Farg'ona ➔ Quva</span>
     <span class="route-arrow">Tanlash</span>
   </button>
 </div>
 
 <div id="top-bar">
-  <button id="btn-qf" class="tab-btn" onclick="selectDirection('quva_fargona')">Quva ➔ Farg'ona</button>
-  <button id="btn-fq" class="tab-btn" onclick="selectDirection('fargona_quva')">Farg'ona ➔ Quva</button>
+  <button type="button" id="btn-qf" class="tab-btn">Quva ➔ Farg'ona</button>
+  <button type="button" id="btn-fq" class="tab-btn">Farg'ona ➔ Quva</button>
 </div>
 
 <div id="map"></div>
 <div id="nearest-box"></div>
 
 <script>
-  const tg = window.Telegram.WebApp;
-  tg.expand();
+  try { window.Telegram.WebApp.expand(); } catch (e) {}
 
-  const map = L.map('map', { zoomControl: false }).setView(new Array(40.45, 71.92), 11);
+  const map = L.map('map', { zoomControl: false }).setView([40.45, 71.92], 11);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© OpenStreetMap'
   }).addTo(map);
@@ -134,94 +102,76 @@
     fargona: { lat: 40.386, lng: 71.786, label: "Farg'ona markazi" }
   };
 
-  const ROUTE_POINTS = new Array(
-    new Array(40.386, 71.786),
-    new Array(40.415, 71.845),
-    new Array(40.455, 71.920),
-    new Array(40.495, 72.005),
-    new Array(40.522, 72.072)
-  );
-
-  L.polyline(ROUTE_POINTS, { color: '#1976d2', weight: 4, opacity: 0.65, dashArray: '8, 8' }).addTo(map);
-
   let selectedDir = null;
   let busMarkers = {};
 
   const busIcon = L.divIcon({
-    html: `<div class="bus-badge">
-      <div class="bus-pulse"></div>
-      <img src="/jac.png" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" style="width:32px;height:22px;object-fit:contain;" />
-      <span style="display:none;font-size:22px;">🚐</span>
-    </div>`,
+    html: '<div class="bus-pin">🚐</div>',
     className: '',
-    iconSize: new Array(42, 42),
-    iconAnchor: new Array(21, 21)
+    iconSize:,
+    iconAnchor: [19, 19]
   });
 
-  function selectDirection(dir) {
+  function openMap(dir) {
     selectedDir = dir;
-    document.getElementById('welcome-screen').classList.add('hidden');
-    document.getElementById('nearest-box').style.display = 'block';
+    const w = document.getElementById('welcome-screen');
+    w.style.opacity = '0';
+    setTimeout(() => { w.style.display = 'none'; }, 350);
 
+    document.getElementById('nearest-box').style.display = 'block';
     document.getElementById('btn-qf').classList.toggle('active', dir === 'quva_fargona');
     document.getElementById('btn-fq').classList.toggle('active', dir === 'fargona_quva');
 
-    if (dir === 'quva_fargona') {
-      map.flyTo(new Array(40.49, 72.01), 12, { duration: 1.2 });
-    } else {
-      map.flyTo(new Array(40.41, 71.84), 12, { duration: 1.2 });
-    }
-    updateBuses();
+    setTimeout(() => {
+      map.invalidateSize();
+      map.setView(dir === 'quva_fargona' ? [40.49, 72.01] : [40.41, 71.84], 12);
+    }, 100);
+
+    loadBuses();
   }
 
-  function getDistanceKm(lat1, lon1, lat2, lon2) {
+  document.getElementById('welcome-qf').onclick = () => openMap('quva_fargona');
+  document.getElementById('welcome-fq').onclick = () => openMap('fargona_quva');
+  document.getElementById('btn-qf').onclick = () => openMap('quva_fargona');
+  document.getElementById('btn-fq').onclick = () => openMap('fargona_quva');
+
+  function calcMinutes(lat1, lon1, lat2, lon2) {
     const R = 6371;
     const dLat = (lat2 - lat1) * Math.PI / 180;
     const dLon = (lon2 - lon1) * Math.PI / 180;
     const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-  }
-
-  function isOnRoute(lat, lng) {
-    const minDist = Math.min(...ROUTE_POINTS.map(p => getDistanceKm(lat, lng, p[0], p[1])));
-    return minDist <= 5.5;
-  }
-
-  function calcMinutes(lat1, lon1, lat2, lon2) {
-    const roadKm = getDistanceKm(lat1, lon1, lat2, lon2) * 1.25;
+    const roadKm = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)) * 1.25;
     return Math.max(1, Math.round((roadKm / 50) * 60));
   }
 
-  async function updateBuses() {
+  async function loadBuses() {
     if (!selectedDir) return;
-
     const startPoint = selectedDir === 'quva_fargona' ? CITIES.quva : CITIES.fargona;
     const dirTitle = selectedDir === 'quva_fargona' ? "Quva ➔ Farg'ona" : "Farg'ona ➔ Quva";
 
     try {
       const res = await fetch('/api/buses');
       const buses = await res.json();
-      const activeIds = new Set();
+      const box = document.getElementById('nearest-box');
+
+      if (!buses || buses.length === 0) {
+        box.innerHTML = '<b>Wialon serveridan mashinalar kutilmoqda...</b>';
+        return;
+      }
+
       let nearest = null;
-      let count = 0;
+      const activeIds = new Set();
 
       buses.forEach(b => {
-        if ((Date.now() - b.lastTime > 900000) || !isOnRoute(b.lat, b.lng)) return;
-
-        count++;
         activeIds.add(String(b.id));
         const mins = calcMinutes(startPoint.lat, startPoint.lng, b.lat, b.lng);
-        const phoneHtml = b.phone ? `<br>📞 <a href="tel:${b.phone}">${b.phone}</a>` : "";
-
-        const popupHtml = `
-          <b>🚐 ${b.name}</b>${phoneHtml}<br>
-          📍 ${startPoint.label}gacha: <b>~${mins} daqiqa</b>
-        `;
+        const phoneHtml = b.phone ? `<br>📞 <a href="tel:${b.phone}">${b.phone}</a>` : '';
+        const popup = `<b>🚐 ${b.name}</b>${phoneHtml}<br>📍 ${startPoint.label}gacha: <b>~${mins} daq</b>`;
 
         if (busMarkers[b.id]) {
-          busMarkers[b.id].setLatLng(new Array(b.lat, b.lng)).setPopupContent(popupHtml);
+          busMarkers[b.id].setLatLng([b.lat, b.lng]).setPopupContent(popup);
         } else {
-          busMarkers[b.id] = L.marker(new Array(b.lat, b.lng), { icon: busIcon }).addTo(map).bindPopup(popupHtml);
+          busMarkers[b.id] = L.marker([b.lat, b.lng], { icon: busIcon }).addTo(map).bindPopup(popup);
         }
 
         if (!nearest || mins < nearest.mins) {
@@ -236,21 +186,18 @@
         }
       });
 
-      const box = document.getElementById('nearest-box');
-      if (nearest) {
-        const callBtn = nearest.phone ? `<br><a class="btn-call" href="tel:${nearest.phone}">📞 Qo'ng'iroq qilish (${nearest.phone})</a>` : "";
-        box.innerHTML = `
-          <div style="color:#1976d2; font-size:12px; font-weight:700; text-transform:uppercase;">${dirTitle} • Liniyada ${count} ta mashina</div>
-          <div style="margin-top:4px;">Eng yaqini: <b>🚐 ${nearest.name}</b> (<b>~${nearest.mins} daq</b>)</div>
-          ${callBtn}
-        `;
-      } else {
-        box.innerHTML = `<div style="color:#666;"><b>${dirTitle}</b> yo'nalishida hozircha faol mashinalar yo'q</div>`;
-      }
-    } catch (e) { console.error(e); }
+      const callBtn = nearest.phone ? `<br><a class="btn-call" href="tel:${nearest.phone}">📞 Qo'ng'iroq (${nearest.phone})</a>` : '';
+      box.innerHTML = `
+        <div style="color:#1976d2; font-size:12px; font-weight:700;">${dirTitle} • Jami ${buses.length} ta mashina</div>
+        <div style="margin-top:4px;">Eng yaqini: <b>🚐 ${nearest.name}</b> (<b>~${nearest.mins} daq</b>)</div>
+        ${callBtn}
+      `;
+    } catch (e) {
+      document.getElementById('nearest-box').innerHTML = 'Server bilan aloqa xatosi';
+    }
   }
 
-  setInterval(updateBuses, 5000);
+  setInterval(loadBuses, 5000);
 </script>
 </body>
 </html>
