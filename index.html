@@ -9,20 +9,26 @@
   <script src="https://unpkg.com"></script>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body, html { margin: 0; padding: 0; height: 100%; font-family: sans-serif; overflow: hidden; }
+    body, html { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
     #map { height: 100%; width: 100%; z-index: 1; }
 
+    /* Kirish ekrani */
     #welcome-screen {
       position: fixed; inset: 0;
       background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       padding: 24px; z-index: 9999; color: #fff;
-      transition: opacity 0.35s ease;
+      transition: opacity 0.4s ease;
     }
     .logo-circle {
-      width: 80px; height: 80px; background: rgba(255,255,255,0.15);
+      width: 90px; height: 90px; background: #ffffff;
       border-radius: 50%; display: flex; align-items: center; justify-content: center;
-      font-size: 40px; margin-bottom: 16px;
+      margin-bottom: 16px; box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+      animation: floatAnim 2.5s ease-in-out infinite;
+    }
+    @keyframes floatAnim {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
     }
     .route-btn {
       width: 100%; max-width: 340px; padding: 18px 20px; margin-bottom: 14px;
@@ -30,9 +36,12 @@
       font-size: 18px; font-weight: 700; cursor: pointer;
       display: flex; align-items: center; justify-content: space-between;
       box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+      transition: transform 0.2s ease;
     }
-    .route-arrow { background: #e8eaf6; padding: 6px 12px; border-radius: 10px; font-size: 14px; }
+    .route-btn:active { transform: scale(0.96); background: #e8eaf6; }
+    .route-arrow { background: #e8eaf6; color: #1a237e; padding: 6px 12px; border-radius: 10px; font-size: 14px; }
 
+    /* Yuqori panel */
     #top-bar {
       position: fixed; top: 12px; left: 12px; right: 12px; z-index: 1000;
       display: flex; gap: 8px; background: rgba(255,255,255,0.95);
@@ -41,15 +50,30 @@
     .tab-btn {
       flex: 1; padding: 10px 8px; border: none; border-radius: 10px;
       font-size: 13px; font-weight: 700; cursor: pointer; background: transparent; color: #555;
+      transition: all 0.25s ease;
     }
-    .tab-btn.active { background: #1976d2; color: #fff; }
+    .tab-btn.active { background: #1976d2; color: #fff; box-shadow: 0 2px 8px rgba(25,118,210,0.4); }
 
-    .bus-pin {
-      width: 38px; height: 38px; background: #ffffff; border: 3px solid #1976d2;
+    /* Mashina ikonkasi va silliq animatsiya */
+    .leaflet-marker-icon {
+      transition: transform 1.2s linear;
+    }
+    .jac-pin {
+      width: 46px; height: 46px; background: #ffffff; border: 2.5px solid #1976d2;
       border-radius: 50%; display: flex; align-items: center; justify-content: center;
-      font-size: 20px; box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.35); position: relative;
+    }
+    .jac-pulse {
+      position: absolute; inset: -6px; border-radius: 50%;
+      border: 2px solid #1976d2; opacity: 0;
+      animation: pulseRing 2s infinite;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.85); opacity: 0.7; }
+      100% { transform: scale(1.35); opacity: 0; }
     }
 
+    /* Pastki oyna */
     #nearest-box {
       position: fixed; bottom: 15px; left: 15px; right: 15px;
       background: #ffffff; padding: 16px; border-radius: 16px;
@@ -66,9 +90,11 @@
 <body>
 
 <div id="welcome-screen">
-  <div class="logo-circle">🚐</div>
+  <div class="logo-circle">
+    <img src="/jac.png" style="width:68px; height:48px; object-fit:contain;" />
+  </div>
   <h2 style="margin:0 0 8px;">Yo'nalishni tanlang</h2>
-  <p style="margin:0 0 24px; color:#cfd8dc; font-size:14px;">Jonli xaritada mikroavtobuslarni kuzating</p>
+  <p style="margin:0 0 24px; color:#cfd8dc; font-size:14px;">Jonli xaritada JAC mikroavtobuslarini kuzating</p>
 
   <button type="button" id="welcome-qf" class="route-btn">
     <span>Quva ➔ Farg'ona</span>
@@ -92,7 +118,7 @@
 <script>
   try { window.Telegram.WebApp.expand(); } catch (e) {}
 
-  const map = L.map('map', { zoomControl: false }).setView([40.45, 71.92], 11);
+  const map = L.map('map', { zoomControl: false }).setView(new Array(40.45, 71.92), 11);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© OpenStreetMap'
   }).addTo(map);
@@ -106,10 +132,10 @@
   let busMarkers = {};
 
   const busIcon = L.divIcon({
-    html: '<div class="bus-pin">🚐</div>',
+    html: '<div class="jac-pin"><div class="jac-pulse"></div><img src="/jac.png" style="width:36px;height:26px;object-fit:contain;" /></div>',
     className: '',
-    iconSize:,
-    iconAnchor: [19, 19]
+    iconSize: new Array(46, 46),
+    iconAnchor: new Array(23, 23)
   });
 
   function openMap(dir) {
@@ -124,7 +150,7 @@
 
     setTimeout(() => {
       map.invalidateSize();
-      map.setView(dir === 'quva_fargona' ? [40.49, 72.01] : [40.41, 71.84], 12);
+      map.flyTo(dir === 'quva_fargona' ? new Array(40.49, 72.01) : new Array(40.41, 71.84), 12, { duration: 1.0 });
     }, 100);
 
     loadBuses();
@@ -169,9 +195,9 @@
         const popup = `<b>🚐 ${b.name}</b>${phoneHtml}<br>📍 ${startPoint.label}gacha: <b>~${mins} daq</b>`;
 
         if (busMarkers[b.id]) {
-          busMarkers[b.id].setLatLng([b.lat, b.lng]).setPopupContent(popup);
+          busMarkers[b.id].setLatLng(new Array(b.lat, b.lng)).setPopupContent(popup);
         } else {
-          busMarkers[b.id] = L.marker([b.lat, b.lng], { icon: busIcon }).addTo(map).bindPopup(popup);
+          busMarkers[b.id] = L.marker(new Array(b.lat, b.lng), { icon: busIcon }).addTo(map).bindPopup(popup);
         }
 
         if (!nearest || mins < nearest.mins) {
