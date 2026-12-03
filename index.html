@@ -153,16 +153,23 @@ function target() {
 }
 function eta(b, t) {
   const air = hav(b.lat, b.lon, t.lat, t.lon);
-  if (air < 0.3 && b.speed < 5) return { min: 0, km: air, here: true };
+  const dF = hav(b.lat, b.lon, CITIES.F.lat, CITIES.F.lon), dQ = hav(b.lat, b.lon, CITIES.Q.lat, CITIES.Q.lon);
+  const place = (dF < dQ ? CITIES.F.stop : CITIES.Q.stop) + "da";
+  if (b.age > 180) return { state: "stale", km: air };                              // signal uzilgan
+  if (b.speed < 5 && air < 0.3) return { state: "here", min: 0, km: air };         // aynan shu yerda turibdi
+  if (b.speed < 5 && Math.min(dF, dQ) < 1.5) return { state: "wait", km: air, place }; // terminalda kutib turibdi
   const c = etaCache[b.id];
-  if (c && Date.now() - c.t < 90000) return c;
-  const km = air * 1.3;
-  return { min: Math.max(1, Math.round(km / Math.max(b.speed, 30) * 60)), km };
+  const ratio = c && Date.now() - c.t < 300000 ? c.ratio : 1.25;                   // yo‘l masofasi / to‘g‘ri chiziq
+  const km = air * ratio;
+  const v = b.avg >= 15 ? Math.min(55, Math.max(25, b.avg)) : 40;                  // mashinaning o‘rtacha tezligi
+  return { state: "move", km, min: Math.max(1, Math.round((km / v) * 60)) };
 }
-// Yo‘lovchi turgan shahar tomon kelayotgan yoki o‘sha yerda turgan mashinalar
+// Yo‘lovchi turgan shahar tomon kelayotgan yoki o‘sha yerdagi terminalda turgan mashinalar
 function qualifies(b) {
   const o = org();
-  return b.dir === (trip === "FQ" ? "toF" : "toQ") || (b.speed < 5 && hav(b.lat, b.lon, o.lat, o.lon) < 1.5);
+  if (b.speed < 5 && hav(b.lat, b.lon, o.lat, o.lon) < 1.5) return true;
+  const rem = (trip === "FQ" ? b.t : 1 - b.t) * hav(CITIES.F.lat, CITIES.F.lon, CITIES.Q.lat, CITIES.Q.lon); // shahargacha qolgan km
+  return b.dir === (trip === "FQ" ? "toF" : "toQ") && rem > -0.3; // shahardan o‘tib ketgan bo‘lmasin
 }
 
 async function osrmEta(list, t) {
@@ -175,8 +182,8 @@ async function osrmEta(list, t) {
     const j = await r.json();
     if (j.code !== "Ok") return;
     n.forEach((b, i) => {
-      const s = j.durations[i][0];
-      if (s != null) etaCache[b.id] = { min: Math.max(1, Math.round(s / 60)), km: j.distances[i][0] / 1000, t: Date.now() };
+      const m = j.distances[i][0], air = hav(b.lat, b.lon, t.lat, t.lon);
+      if (m != null && air > 0.3) etaCache[b.id] = { ratio: Math.min(2.2, Math.max(1, m / 1000 / air)), t: Date.now() };
     });
     render();
   } catch (e) {}
@@ -238,12 +245,15 @@ function setNum(v) {
 }
 const fmtKm = (k) => (k < 1 ? `${Math.round(k * 100) * 10} m` : `${k.toFixed(1)} km`);
 
+const rank = (e) => (e.state === "here" ? 0 : e.state === "move" ? e.min : 1000 + e.km);
+const rowLabel = (e) => ({ here: "Hozir", move: e.min + " daq", wait: "Turibdi", stale: "Signal yo‘q" })[e.state];
+
 function render() {
   const all = buses.filter((b) => b.online && b.onRoute);
   if (selectedId && !all.some((b) => b.id === selectedId)) selectedId = null;
   if (!trip) { syncMarkers(all, null, new Set()); return; }
   const t = target();
-  const list = all.filter(qualifies).map((b) => ({ b, e: eta(b, t) })).sort((x, y) => x.e.min - y.e.min);
+  const list = all.filter(qualifies).map((b) => ({ b, e: eta(b, t) })).sort((x, y) => rank(x.e) - rank(y.e));
   let first = list[0];
   if (selectedId) { const sb = all.find((x) => x.id === selectedId); first = { b: sb, e: eta(sb, t) }; }
   syncMarkers(all, first && first.b.id, new Set(list.map((x) => x.b.id)));
@@ -260,26 +270,30 @@ function render() {
     return;
   }
   const { b, e } = first;
-  const comes = qualifies(b);
-  if (e.here) { setNum("Hozir"); $("etaUnit").textContent = "shu yerda"; $("cap").textContent = `${t.at} turibdi`; }
-  else if (!comes) { setNum("–"); $("etaUnit").textContent = "ketyapti"; $("cap").textContent = `${CITIES[b.dir === "toQ" ? "Q" : "F"].name} tomon ketyapti`; }
+  const comes = qualifies(b), cap = $("cap"), unit = $("etaUnit");
+  let extra = "";
+  if (e.state === "here") { setNum("Hozir"); unit.textContent = "shu yerda"; cap.textContent = `${t.at} turibdi`; }
+  else if (e.state === "stale") { setNum("–"); unit.textContent = "signal yo‘q"; cap.textContent = `Signal ${Math.max(1, Math.round(b.age / 60))} daqiqa oldin uzilgan`; }
+  else if (e.state === "wait") { setNum("–"); unit.textContent = "turibdi"; cap.textContent = `${e.place} turibdi`; extra = "jo‘nash vaqti noma’lum"; }
+  else if (!comes) { setNum("–"); unit.textContent = "ketyapti"; cap.textContent = `${CITIES[b.dir === "toQ" ? "Q" : "F"].name} tomon ketyapti`; }
   else {
-    $("cap").textContent = `${t.to} keladi`;
-    if (e.min >= 60) { setNum(`${Math.floor(e.min / 60)}s ${e.min % 60}d`); $("etaUnit").textContent = ""; }
-    else { setNum(e.min); $("etaUnit").textContent = "daqiqa"; }
+    cap.textContent = `${t.to} keladi`;
+    if (e.min >= 60) { setNum(`${Math.floor(e.min / 60)}s ${e.min % 60}d`); unit.textContent = ""; }
+    else { setNum(e.min); unit.textContent = "daqiqa"; }
   }
+  const showKm = e.state === "move";
   $("plate").textContent = b.plate;
-  $("sub").textContent = [b.driver, e.here ? "" : fmtKm(e.km), b.speed >= 5 ? Math.round(b.speed) + " km/soat" : ""].filter(Boolean).join(" · ");
+  $("sub").textContent = [b.driver, showKm ? fmtKm(e.km) : "", b.speed >= 5 ? Math.round(b.speed) + " km/soat" : "", extra].filter(Boolean).join(" · ");
   const call = $("call");
   call.hidden = !b.phone; if (b.phone) call.href = "tel:" + b.phone;
 
   $("list").innerHTML = list.filter((x) => x.b.id !== b.id).map(({ b, e }) =>
-    `<div class="row" data-id="${b.id}"><div class="m">${e.here ? "Hozir" : e.min + " daq"}</div><div class="t"><div style="font-weight:700">${esc(b.plate)}</div><div class="sub">${esc([b.driver, e.here ? "" : fmtKm(e.km)].filter(Boolean).join(" · "))}</div></div></div>`
+    `<div class="row" data-id="${b.id}"><div class="m">${rowLabel(e)}</div><div class="t"><div style="font-weight:700">${esc(b.plate)}</div><div class="sub">${esc([b.driver, e.state === "move" ? fmtKm(e.km) : e.place || ""].filter(Boolean).join(" · "))}</div></div></div>`
   ).join("") || '<div class="sub" style="padding:8px 6px">Boshqa mashina yo‘q</div>';
   document.querySelectorAll(".row").forEach((r) => (r.onclick = () => selectBus(+r.dataset.id)));
 
-  if (comes && !e.here) drawRoute(b, t); else clearRoute();
-  osrmEta(list.map((x) => x.b), t);
+  if (comes && e.state === "move") drawRoute(b, t); else clearRoute();
+  osrmEta(list.filter((x) => x.e.state === "move").map((x) => x.b), t);
   if (!fitted) {
     fitted = true;
     map.fitBounds([[b.lat, b.lon], [t.lat, t.lon]], { paddingTopLeft: [40, 90], paddingBottomRight: [40, 230], maxZoom: 15, duration: 1.3 });
@@ -307,7 +321,7 @@ function startGeo() {
 }
 
 function choose(t) {
-  selectedId = null; trip = t; etaCache = {}; lastOsrm = 0; fitted = false; clearRoute();
+  selectedId = null; trip = t; track(t); etaCache = {}; lastOsrm = 0; fitted = false; clearRoute();
   $("pillTxt").textContent = `${CITIES[t === "FQ" ? "F" : "Q"].name} → ${CITIES[t === "FQ" ? "Q" : "F"].name}`;
   $("select").classList.add("hide"); $("pill").classList.add("show"); $("sheet").classList.add("show");
   const o = org(); map.flyTo([o.lat, o.lon], 12, { duration: 1.4 });
@@ -338,6 +352,12 @@ async function load() {
     render();
   } catch (e) {}
 }
+function track(ev) {
+  if (!tg || !tg.initData) return;
+  fetch("/api/track", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body: JSON.stringify({ event: ev }), keepalive: true }).catch(() => {});
+}
+track("open");
+setInterval(() => document.visibilityState === "visible" && track("ping"), 30000);
 startGeo();
 load();
 setInterval(load, 5000);
