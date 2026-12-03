@@ -12,7 +12,7 @@
     body, html { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
     #map { height: 100%; width: 100%; }
 
-    /* Kirish ekrani (Yo'nalish tanlash) */
+    /* Kirish ekrani */
     #welcome-screen {
       position: fixed; inset: 0;
       background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
@@ -41,7 +41,7 @@
       font-size: 18px; font-weight: 700; cursor: pointer;
       display: flex; align-items: center; justify-content: space-between;
       box-shadow: 0 8px 20px rgba(0,0,0,0.25);
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      transition: transform 0.2s ease;
     }
     .route-btn:active { transform: scale(0.96); }
     .route-arrow {
@@ -63,7 +63,7 @@
       background: #1976d2; color: #fff; box-shadow: 0 2px 8px rgba(25,118,210,0.4);
     }
 
-    /* Mashina ikonkasi silliq harakati va puls animatsiyasi */
+    /* Mashina ikonkasi silliq harakati */
     .leaflet-marker-icon {
       transition: transform 1.2s linear;
     }
@@ -88,11 +88,7 @@
       background: #ffffff; padding: 16px; border-radius: 16px;
       box-shadow: 0 6px 24px rgba(0,0,0,0.22); z-index: 1000;
       text-align: center; font-size: 15px;
-      animation: slideUp 0.4s ease;
-    }
-    @keyframes slideUp {
-      from { transform: translateY(30px); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
+      display: none;
     }
     .btn-call {
       display: inline-block; margin-top: 10px; padding: 10px 20px;
@@ -104,7 +100,7 @@
 </head>
 <body>
 
-<!-- 1. Kirish oynasi -->
+<!-- Kirish oynasi -->
 <div id="welcome-screen">
   <div class="logo-circle">🚐</div>
   <h1 class="welcome-title">Yo'nalishni tanlang</h1>
@@ -121,14 +117,14 @@
   </button>
 </div>
 
-<!-- 2. Yuqoridagi yo'nalish almashtirgich -->
+<!-- Yuqoridagi yo'nalish almashtirgich -->
 <div id="top-bar">
   <button id="btn-qf" class="tab-btn" onclick="selectDirection('quva_fargona')">Quva ➔ Farg'ona</button>
   <button id="btn-fq" class="tab-btn" onclick="selectDirection('fargona_quva')">Farg'ona ➔ Quva</button>
 </div>
 
 <div id="map"></div>
-<div id="nearest-box">Yo'nalishni tanlang...</div>
+<div id="nearest-box"></div>
 
 <script>
   const tg = window.Telegram.WebApp;
@@ -139,13 +135,11 @@
     attribution: '© OpenStreetMap'
   }).addTo(map);
 
-  // Asosiy shahar markazlari (yo'lovchi turgan boshlang'ich nuqta sifatida)
   const CITIES = {
     quva: { lat: 40.522, lng: 72.072, label: "Quva markazi" },
     fargona: { lat: 40.386, lng: 71.786, label: "Farg'ona markazi" }
   };
 
-  // Trassa yo'lagi nuqtalari
   const ROUTE_POINTS = [
     [40.386, 71.786],
     [40.415, 71.845],
@@ -154,7 +148,6 @@
     [40.522, 72.072]
   ];
 
-  // Trassa chizig'ini xaritada chizish
   L.polyline(ROUTE_POINTS, { color: '#1976d2', weight: 4, opacity: 0.65, dashArray: '8, 8' }).addTo(map);
 
   let selectedDir = null;
@@ -174,6 +167,7 @@
   function selectDirection(dir) {
     selectedDir = dir;
     document.getElementById('welcome-screen').classList.add('hidden');
+    document.getElementById('nearest-box').style.display = 'block';
 
     document.getElementById('btn-qf').classList.toggle('active', dir === 'quva_fargona');
     document.getElementById('btn-fq').classList.toggle('active', dir === 'fargona_quva');
@@ -207,7 +201,6 @@
   async function updateBuses() {
     if (!selectedDir) return;
 
-    // Qaysi shahardan jo'nayotgan bo'lsa, o'sha shahar markaziga eng yaqin mashinani hisoblaymiz
     const startPoint = selectedDir === 'quva_fargona' ? CITIES.quva : CITIES.fargona;
     const dirTitle = selectedDir === 'quva_fargona' ? "Quva ➔ Farg'ona" : "Farg'ona ➔ Quva";
 
@@ -263,3 +256,7 @@
     } catch (e) { console.error(e); }
   }
 
+  setInterval(updateBuses, 5000);
+</script>
+</body>
+</html>
