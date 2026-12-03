@@ -59,11 +59,18 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
 
 /* xarita belgilari */
 .pin{position:relative;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:19px;background:#fff;border:3px solid #3b82f6;box-shadow:0 3px 8px rgba(0,0,0,.4);transition:transform .4s,opacity .4s}
+.pin img{width:100%;height:100%;border-radius:50%;object-fit:cover}
 .pin.dim{opacity:.5;transform:scale(.8)}
 .pin.near{border-color:var(--accent);transform:scale(1.2)}
 .pin.near::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--accent);animation:ping 1.6s ease-out infinite}
 .tgt{position:relative;width:20px;height:20px;border-radius:50%;background:#3b82f6;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
 .tgt::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid #3b82f6;animation:ping 2s ease-out infinite}
+.dark-tiles{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.8)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--text);backdrop-filter:blur(14px)}
+.leaflet-popup-content{margin:12px 14px;min-width:150px;font-family:inherit}
+.pp b{display:block;font-size:18px}.pp div{margin-top:2px}
+.pp a{display:inline-block;margin-top:8px;padding:8px 14px;border-radius:999px;background:var(--ok);color:#04170f;font-weight:700;text-decoration:none}
+.leaflet-tooltip{background:var(--panel);color:var(--text);border:1px solid var(--line);font-weight:700}
 path.flow{animation:flow 1s linear infinite}
 
 @keyframes rise{from{opacity:0;transform:translateY(34px) scale(.97)}to{opacity:1;transform:none}}
@@ -103,10 +110,10 @@ const dark = document.documentElement.dataset.theme ? document.documentElement.d
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-let CITIES = { F: { name: "Farg‘ona", lat: 40.3842, lon: 71.7843 }, Q: { name: "Quva", lat: 40.5222, lon: 72.0689 } };
+let CITIES = { F: { name: "Farg‘ona", stop: "Farg‘ona vokzali", lat: 40.388917, lon: 71.790797 }, Q: { name: "Quva", lat: 40.5222, lon: 72.0689 } };
 const map = L.map("map", { zoomControl: false, attributionControl: false }).setView([40.45, 71.93], 10);
-L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? "dark_all" : "rastertiles/voyager"}/{z}/{x}/{y}{r}.png`, { subdomains: "abcd", maxZoom: 19 }).addTo(map);
-L.control.attribution({ prefix: false }).addAttribution("© OpenStreetMap © CARTO").addTo(map);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: dark ? "dark-tiles" : "" }).addTo(map);
+L.control.attribution({ prefix: false }).addAttribution("© OpenStreetMap").addTo(map);
 
 let trip = null, buses = [], me = null, markers = {}, tgtMk = null, routeLn = null;
 let etaCache = {}, lastOsrm = 0, lastRoute = 0, routeFor = null, fitted = false, geoOn = false;
@@ -119,7 +126,9 @@ function hav(a, b, c, d) {
 }
 function target() {
   const o = org();
-  return me && hav(me.lat, me.lon, o.lat, o.lon) < 8 ? { lat: me.lat, lon: me.lon } : { lat: o.lat, lon: o.lon };
+  const label = o.stop || o.name;
+  if (me && hav(me.lat, me.lon, o.lat, o.lon) < 15) return { lat: me.lat, lon: me.lon, label: "Siz", to: "Sizga" };
+  return { lat: o.lat, lon: o.lon, label, to: label + "ga" };
 }
 function eta(b, t) {
   const c = etaCache[b.id];
@@ -180,16 +189,19 @@ function glide(m, lat, lon) {
   };
   m._r = requestAnimationFrame(step);
 }
-const icon = (c) => L.divIcon({ className: "", html: `<div class="pin ${c}">🚐</div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
+const icon = (c) => L.divIcon({ className: "", html: `<div class="pin ${c}"><img src="/jac.png" alt="" onerror="this.replaceWith('🚐')"></div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
 
+function popupHtml(b) {
+  return `<div class="pp"><b>${esc(b.plate)}</b><div>${esc(b.driver || "Haydovchi ko‘rsatilmagan")}</div><div class="sub">${Math.round(b.speed)} km/soat</div>${b.phone ? `<a href="tel:${esc(b.phone)}">📞 ${esc(b.phone)}</a>` : ""}</div>`;
+}
 function syncMarkers(all, near, ok) {
   const ids = new Set(all.map((b) => b.id));
   for (const id in markers) if (!ids.has(+id)) { map.removeLayer(markers[id]); delete markers[id]; }
   for (const b of all) {
     const c = trip ? (b.id === near ? "near" : ok.has(b.id) ? "" : "dim") : "";
     let m = markers[b.id];
-    if (!m) { m = markers[b.id] = L.marker([b.lat, b.lon], { icon: icon(c) }).addTo(map).on("click", () => focusBus(b.id)); m._c = c; }
-    else { if (m._c !== c) { m.setIcon(icon(c)); m._c = c; } glide(m, b.lat, b.lon); }
+    if (!m) { m = markers[b.id] = L.marker([b.lat, b.lon], { icon: icon(c) }).addTo(map).bindPopup(popupHtml(b), { closeButton: false, offset: [0, -16] }); m._c = c; }
+    else { if (m._c !== c) { m.setIcon(icon(c)); m._c = c; } glide(m, b.lat, b.lon); m.setPopupContent(popupHtml(b)); }
     m.setZIndexOffset(c === "near" ? 1000 : 0);
   }
 }
@@ -212,8 +224,8 @@ function render() {
   const list = all.filter(qualifies).map((b) => ({ b, e: eta(b, t) })).sort((x, y) => x.e.min - y.e.min);
   syncMarkers(all, list[0] && list[0].b.id, new Set(list.map((x) => x.b.id)));
 
-  if (!tgtMk) tgtMk = L.marker([t.lat, t.lon], { icon: L.divIcon({ className: "", html: '<div class="tgt"></div>', iconSize: [20, 20], iconAnchor: [10, 10] }), interactive: false }).addTo(map);
-  else tgtMk.setLatLng([t.lat, t.lon]);
+  if (!tgtMk) tgtMk = L.marker([t.lat, t.lon], { icon: L.divIcon({ className: "", html: '<div class="tgt"></div>', iconSize: [20, 20], iconAnchor: [10, 10] }), interactive: false }).addTo(map).bindTooltip(t.label, { permanent: true, direction: "top", offset: [0, -10] });
+  else { tgtMk.setLatLng([t.lat, t.lon]); tgtMk.setTooltipContent(t.label); }
 
   const first = list[0];
   $("hero").classList.toggle("none", !first);
@@ -225,8 +237,8 @@ function render() {
   }
   const { b, e } = first;
   if (e.here) { setNum("Hozir"); $("etaUnit").textContent = "shu yerda"; $("cap").textContent = "Turibdi"; }
-  else if (e.min >= 60) { setNum(`${Math.floor(e.min / 60)}s ${e.min % 60}d`); $("etaUnit").textContent = ""; $("cap").textContent = `${org().name}ga keladi`; }
-  else { setNum(e.min); $("etaUnit").textContent = "daqiqa"; $("cap").textContent = `${org().name}ga keladi`; }
+  else if (e.min >= 60) { setNum(`${Math.floor(e.min / 60)}s ${e.min % 60}d`); $("etaUnit").textContent = ""; $("cap").textContent = `${t.to} keladi`; }
+  else { setNum(e.min); $("etaUnit").textContent = "daqiqa"; $("cap").textContent = `${t.to} keladi`; }
   $("plate").textContent = b.plate;
   $("sub").textContent = [b.driver, fmtKm(e.km)].filter(Boolean).join(" · ");
   const call = $("call");
@@ -247,7 +259,18 @@ function render() {
 
 function focusBus(id) {
   const b = buses.find((x) => x.id === id);
-  if (b) map.flyTo([b.lat, b.lon], Math.max(map.getZoom(), 14), { duration: 0.8 });
+  if (b) { map.flyTo([b.lat, b.lon], Math.max(map.getZoom(), 14), { duration: 0.8 }); map.once("moveend", () => markers[id] && markers[id].openPopup()); }
+}
+
+function startGeo() {
+  if (geoOn) return; geoOn = true;
+  const ok = (lat, lon) => { me = { lat, lon }; lastOsrm = 0; render(); };
+  const viaTg = () => {
+    const lm = tg && tg.LocationManager; if (!lm) return;
+    lm.init(() => { if (!lm.isLocationAvailable) return; const get = () => lm.getLocation((l) => l && ok(l.latitude, l.longitude)); get(); setInterval(get, 10000); });
+  };
+  if (navigator.geolocation) navigator.geolocation.watchPosition((p) => ok(p.coords.latitude, p.coords.longitude), viaTg, { enableHighAccuracy: true, maximumAge: 10000 });
+  else viaTg();
 }
 
 function choose(t) {
@@ -255,10 +278,7 @@ function choose(t) {
   $("pillTxt").textContent = `${CITIES[t === "FQ" ? "F" : "Q"].name} → ${CITIES[t === "FQ" ? "Q" : "F"].name}`;
   $("select").classList.add("hide"); $("pill").classList.add("show"); $("sheet").classList.add("show");
   const o = org(); map.flyTo([o.lat, o.lon], 12, { duration: 1.4 });
-  if (navigator.geolocation && !geoOn) {
-    geoOn = true;
-    navigator.geolocation.watchPosition((p) => { me = { lat: p.coords.latitude, lon: p.coords.longitude }; lastOsrm = 0; render(); }, () => {}, { enableHighAccuracy: true, maximumAge: 10000 });
-  }
+  startGeo();
   render();
 }
 function back() {
@@ -280,6 +300,7 @@ async function load() {
     render();
   } catch (e) {}
 }
+startGeo();
 load();
 setInterval(load, 5000);
 </script>
