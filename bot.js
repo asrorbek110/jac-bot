@@ -124,8 +124,8 @@ function direction(u, along) {
   return lastDir[u.id];
 }
 
-// Mashinalarning izi: faqat oxirgi 25 soniya saqlanadi (keyin o‘zi yo‘qoladi)
-const TRAIL_MS = 25000;
+// Mashinalarning izi: faqat oxirgi 60 soniya saqlanadi (keyin o‘zi yo‘qoladi)
+const TRAIL_MS = 60000;
 const trails = {};
 function pushTrail(u) {
   const now = Date.now();
