@@ -1,17 +1,5 @@
 // bot.js — Telegram bot + Wialon + web server (Render uchun)
 // Kerakli Environment Variables: BOT_TOKEN, WEBAPP_URL, WIALON_HOST, WIALON_TOKEN
-#show {
-  width: min(65vw, 260px);
-  max-height: 180px;
-  aspect-ratio: 10/7;
-}
-
-#van img {
-  width: 100%;
-  height: 100%;
-  max-height: 180px;
-  object-fit: contain;
-}
 const express = require("express");
 const path = require("path");
 const fs = require("fs");
