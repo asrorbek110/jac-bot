@@ -72,18 +72,39 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
 #hero.none #eta{background:var(--line);color:var(--muted)}
 #info{flex:1;min-width:0}
 #cap{font-size:12px;color:var(--ok);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
-#plate{font-size:20px;font-weight:800}
+
 .sub{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .call{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--ok);color:#04170f;text-decoration:none;font-size:20px;animation:wiggle 2.4s ease-in-out infinite}
 .call[hidden]{display:none}
 #close{position:absolute;top:6px;right:10px;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:14px;cursor:pointer}
 #close[hidden]{display:none}
+/* davlat raqami ko‘rinishidagi belgi */
+#plate{display:inline-flex;align-items:stretch;margin:6px 0 8px;border:2px solid #14202b;border-radius:8px;background:#fff;color:#0b1117;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.35);font-family:"Arial Narrow",Arial,sans-serif}
+#plate .uz{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px 6px;background:#1b4fb8;color:#fff;font-size:10px;font-weight:800;line-height:1}
+#plate .uz::before{content:"";width:16px;height:9px;border-radius:1px;background:linear-gradient(#1aa7d6 0 33%,#fff 33% 66%,#2db35a 66%)}
+#plateTxt{padding:2px 12px;font-size:26px;font-weight:900;letter-spacing:.06em;line-height:1.15;white-space:nowrap}
+#plate.tag{background:transparent;border:0;box-shadow:none;color:var(--text);margin:4px 0 6px}
+#plate.tag .uz{display:none}
+#plate.tag #plateTxt{padding:0;font-size:18px;letter-spacing:0;font-family:inherit}
+#cap{margin-bottom:2px}
+#driver{margin-top:0}
+.rrow{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+#rateBox{padding-top:12px;border-top:1px solid var(--line)}
+#sheet.sel{max-height:80vh;overflow-y:auto}
+/* mashina shu yerda turganda: rasm va miltillovchi faralar */
+#eta.here{min-width:112px;padding:6px 6px 4px;background:color-mix(in srgb,var(--accent) 14%,var(--bg));border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);color:var(--text)}
+#eta.here #etaNum,#eta.here #etaUnit{display:none}
+#etaVan{display:none;position:relative;width:100%;aspect-ratio:10/7}
+#eta.here #etaVan{display:block}
+#etaVan img{display:block;width:100%;height:100%;object-fit:contain}
+#etaVan .hl{width:24%;margin:-12% 0 0 -12%;animation:blink 1s steps(1,end) infinite}
+#etaVan .hl.b{width:17%;margin:-8.5% 0 0 -8.5%}
 #driver{font-size:17px;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #driver[hidden]{display:none}
 #detail{max-height:0;overflow:hidden;padding:0 16px;transition:max-height .55s cubic-bezier(.2,.9,.25,1)}
-#sheet.sel #detail{max-height:300px}
+#sheet.sel #detail{max-height:340px}
 #sheet.sel .call{display:none}
-#avg{font-size:18px;font-weight:800;color:var(--accent);margin-bottom:2px}
+#avg{font-size:16px;font-weight:800;color:var(--accent)}
 #stars{display:flex;gap:4px;margin:2px 0}
 #stars button{background:none;border:0;padding:0 2px;font-size:38px;line-height:1.1;color:var(--muted);opacity:.4;cursor:pointer;transition:transform .15s,color .2s,opacity .2s}
 #stars button.on{color:var(--accent);opacity:1}
@@ -126,6 +147,7 @@ path.flow{animation:flow 1s linear infinite}
 @keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(12vmax,8vmax) scale(1.2)}}
 @keyframes glow{0%,100%{opacity:.45;transform:scale(.9)}50%{opacity:1;transform:scale(1.08)}}
 @keyframes flash{0%,58%,100%{opacity:0}64%{opacity:1}70%{opacity:.15}76%{opacity:1}90%{opacity:0}}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
 @keyframes rise{from{opacity:0;transform:translateY(34px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes march{to{background-position:32px 0}}
 @keyframes ping{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.9);opacity:0}}
@@ -157,15 +179,14 @@ path.flow{animation:flow 1s linear infinite}
 <section id="sheet" class="glass">
   <button id="handle" aria-label="Ro‘yxatni ochish"></button>
   <div id="hero" class="none">
-    <div id="eta"><b id="etaNum">–</b><span id="etaUnit"></span></div>
-    <div id="info"><div id="cap">Eng yaqin mikroavtobus</div><div id="plate">Qidirilmoqda…</div><div id="driver" hidden></div><div class="sub" id="sub"></div></div>
+    <div id="eta"><b id="etaNum">–</b><span id="etaUnit"></span><div id="etaVan"><img src="/jac.png" alt=""><i class="hl a"></i><i class="hl b"></i></div></div>
+    <div id="info"><div id="cap">Eng yaqin mikroavtobus</div><div id="plate" class="tag"><b class="uz">UZ</b><span id="plateTxt">Qidirilmoqda…</span></div><div id="driver" hidden></div><div class="sub" id="sub"></div></div>
     <button id="close" hidden aria-label="Eng yaqiniga qaytish">✕</button>
     <a class="call" id="call" href="#" hidden aria-label="Haydovchiga qo‘ng‘iroq">📞</a>
   </div>
   <div id="detail">
     <div id="rateBox">
-      <div id="avg"></div>
-      <div class="sub">Haydovchini baholang</div>
+      <div class="rrow"><div id="avg"></div><div class="sub">Haydovchini baholang</div></div>
       <div id="stars"><button data-s="1" aria-label="1 yulduz">★</button><button data-s="2" aria-label="2 yulduz">★</button><button data-s="3" aria-label="3 yulduz">★</button><button data-s="4" aria-label="4 yulduz">★</button><button data-s="5" aria-label="5 yulduz">★</button></div>
       <div class="sub" id="rateMsg"></div>
     </div>
@@ -328,6 +349,11 @@ const fmtKm = (k) => (k < 1 ? `${Math.round(k * 100) * 10} m` : `${k.toFixed(1)}
 const rank = (e) => (e.state === "here" ? 0 : e.state === "move" ? e.min : 1000 + e.km);
 const rowLabel = (e) => ({ here: "Hozir", move: e.min + " daq", wait: "Turibdi", stale: "Signal yo‘q" })[e.state];
 
+const fmtPlate = (p) => String(p).toUpperCase().replace(/\s+/g, "")
+  .replace(/^(\d{2})(\d{3})([A-Z]{3})$/, "$1 $2 $3")
+  .replace(/^(\d{2})([A-Z])(\d{3})([A-Z]{2})$/, "$1 $2 $3 $4");
+function setPlate(txt, real) { $("plateTxt").textContent = txt; $("plate").classList.toggle("tag", !real); }
+
 function render() {
   const all = buses.filter((b) => b.online && b.onRoute && !b.offDuty);
   if (selectedId && !all.some((b) => b.id === selectedId)) selectedId = null;
@@ -346,12 +372,13 @@ function render() {
   $("hero").classList.toggle("none", !first);
   if (!first) {
     setNum("–"); $("etaUnit").textContent = ""; $("cap").textContent = "Eng yaqin mikroavtobus";
-    $("plate").textContent = "Hozircha mashina yo‘q"; $("sub").textContent = `${org().name} tomon yo‘lda mikroavtobus topilmadi`; $("call").hidden = true;
-    clearRoute(); $("list").innerHTML = ""; $("driver").hidden = true;
+    setPlate("Hozircha mashina yo‘q", false); $("sub").textContent = `${org().name} tomon yo‘lda mikroavtobus topilmadi`; $("call").hidden = true;
+    clearRoute(); $("list").innerHTML = ""; $("driver").hidden = true; $("eta").classList.remove("here");
     return;
   }
   const { b, e } = first;
   const comes = qualifies(b), cap = $("cap"), unit = $("etaUnit");
+  $("eta").classList.toggle("here", e.state === "here"); // shu yerda turgan mashina: raqam o‘rniga rasm, faralar miltillaydi
   let extra = "";
   if (e.state === "here") { setNum("Hozir"); unit.textContent = "shu yerda"; cap.textContent = `${t.at} turibdi`; }
   else if (e.state === "stale") { setNum("–"); unit.textContent = "signal yo‘q"; cap.textContent = `Signal ${Math.max(1, Math.round(b.age / 60))} daqiqa oldin uzilgan`; }
@@ -364,7 +391,7 @@ function render() {
   }
   const showKm = e.state === "move";
   const g = b.rating || { avg: 0, n: 0 };
-  $("plate").textContent = b.plate;
+  setPlate(fmtPlate(b.plate), true);
   $("driver").hidden = !b.driver;
   $("driver").textContent = "👤 " + b.driver + (g.n ? `   ★ ${g.avg.toFixed(1)}` : "");
   $("sub").textContent = [showKm ? fmtKm(e.km) : "", b.speed >= 5 ? Math.round(b.speed) + " km/soat" : "", extra].filter(Boolean).join(" · ");
