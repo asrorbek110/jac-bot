@@ -237,7 +237,7 @@ function eta(b, t) {
   const place = (dF < dQ ? CITIES.F.stop : CITIES.Q.stop) + "da";
   if (b.age > 180) return { state: "stale", km: air };                              // signal uzilgan
   if (b.speed < 5 && air < 0.3) return { state: "here", min: 0, km: air };         // aynan shu yerda turibdi
-  if (b.speed < 5 && Math.min(dF, dQ) < 1.5) return { state: "wait", km: air, place }; // terminalda kutib turibdi
+  if (b.speed < 5 && Math.min(dF, dQ) < 0.15) return { state: "wait", km: air, place }; // faqat terminalga 150 m yaqin bo‘lsa terminalda turibdi deb ko‘rsatamiz
   const c = etaCache[b.id];
   const ratio = c && Date.now() - c.t < 300000 ? c.ratio : 1.25;                   // yo‘l masofasi / to‘g‘ri chiziq
   const km = air * ratio;
