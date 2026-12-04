@@ -35,6 +35,8 @@ header h1{flex:1;margin:0;font-size:20px}
 textarea{width:100%;min-height:90px;resize:vertical;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);padding:10px;font:inherit}
 button{border:0;border-radius:999px;padding:12px 18px;font-weight:700;font-size:14px;color:var(--on);background:linear-gradient(135deg,var(--accent),var(--accent2));cursor:pointer;margin-top:10px}
 button:disabled{opacity:.5}
+#warn{margin-bottom:12px;padding:12px 14px;border-radius:14px;font-size:13px;line-height:1.4;background:color-mix(in srgb,var(--bad) 16%,transparent);border:1px solid var(--bad)}
+#warn[hidden]{display:none}
 #deny{display:none;text-align:center;margin-top:30vh;color:var(--muted)}
 @keyframes rise{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
 @keyframes grow{from{transform:scaleY(0)}to{transform:none}}
@@ -45,6 +47,7 @@ button:disabled{opacity:.5}
 <body>
 <div id="deny">Bu sahifa faqat adminlar uchun va Telegram ichida ochiladi.</div>
 <main id="app" hidden>
+  <div id="warn" hidden></div>
   <header><h1>📊 Admin panel</h1><span class="dot" id="wd" title="Wialon"></span></header>
   <div class="grid">
     <div class="card"><h2>Hozir onlayn</h2><div class="big acc" id="online">–</div><div class="sub">oxirgi 1,5 daqiqada</div></div>
@@ -90,6 +93,9 @@ function show(s) {
   num("online", s.online); num("tUsers", s.today.users); num("tOpens", `${s.today.opens} marta ochildi`);
   num("total", s.totalUsers); num("newToday", `bugun yangi: ${s.newToday}`);
   num("busOn", `${s.buses.line}/${s.buses.total}`); num("busSub", `${s.buses.moving} tasi yurmoqda, ${s.buses.off} tasi liniyada emas`);
+  const w = $("warn");
+  w.hidden = s.storage.redis && s.storage.ready;
+  w.textContent = !s.storage.ready ? "⏳ Baza yuklanmoqda…" : "⚠️ Ma’lumotlar vaqtinchalik saqlanyapti: qayta deploy qilinsa o‘chib ketadi. Upstash bazasini ulang (Render → Environment).";
   $("wd").className = "dot " + (s.wialon.ok ? "ok" : "bad");
   $("wd").title = s.wialon.ok ? "Wialon ulangan" : "Wialon xato: " + s.wialon.err;
 
