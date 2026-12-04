@@ -294,13 +294,29 @@ refresh();
 setInterval(refresh, 5000);
 
 // ---------------------------------------------------------------- Statistika (admin panel uchun)
-// Diqqat: Render bepul tarifida fayl tizimi doimiy emas — qayta deploy qilinganda data.json o‘chadi.
+// Doimiy saqlash: Render'da UPSTASH_REDIS_REST_URL va UPSTASH_REDIS_REST_TOKEN berilsa, ma’lumot Upstash (Redis) bazasida
+// saqlanadi va qayta deploy qilinganda ham o‘chmaydi. Berilmasa data.json ishlatiladi (Render'da u vaqtinchalik).
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "data.json");
-let db = { users: {}, daily: {} };
-try { db = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch (e) {}
-db.ratings ||= {}; // haydovchi baholari: { raqam: { foydalanuvchiId: [yulduz, vaqt] } }
+const REDIS_URL = (process.env.UPSTASH_REDIS_REST_URL || "").replace(/\/+$/, "");
+const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || "";
+const USE_REDIS = !!(REDIS_URL && REDIS_TOKEN);
+const DB_KEY = "jacbot:db";
+
+let db = { users: {}, daily: {}, ratings: {} }; // ratings: { raqam: { foydalanuvchiId: [yulduz, vaqt] } }
+let dbReady = false; // baza to‘liq yuklanmaguncha saqlamaymiz, aks holda eski ma’lumot ustiga bo‘sh yozib yuborishimiz mumkin
 let dirty = false;
 const sessions = new Map(); // foydalanuvchi -> oxirgi faollik vaqti
+
+async function redis(cmd) {
+  const r = await fetch(REDIS_URL, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${REDIS_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify(cmd),
+  });
+  const j = await r.json();
+  if (j.error) throw new Error(j.error);
+  return j.result;
+}
 
 // Haydovchining o‘rtacha bahosi (kesh bilan)
 const aggCache = {};
@@ -311,16 +327,43 @@ function ratingOf(plate) {
   return (aggCache[plate] = { avg: n ? +(r.reduce((s, x) => s + x[0], 0) / n).toFixed(2) : 0, n });
 }
 
-function saveDb() {
-  if (!dirty) return;
+async function loadDb() {
+  try {
+    let loaded = null;
+    if (USE_REDIS) {
+      const v = await redis(["GET", DB_KEY]);
+      if (v) loaded = JSON.parse(v);
+    } else {
+      try { loaded = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch (e) {}
+    }
+    if (loaded) db = loaded;
+    db.users ||= {}; db.daily ||= {}; db.ratings ||= {};
+    for (const k of Object.keys(aggCache)) delete aggCache[k];
+    dbReady = true;
+    console.log(`Baza yuklandi (${USE_REDIS ? "Upstash" : "data.json"}): ${Object.keys(db.users).length} ta foydalanuvchi`);
+  } catch (e) {
+    console.error("Baza yuklanmadi, 10 soniyadan keyin qayta uriniladi:", e.message);
+    setTimeout(loadDb, 10000);
+  }
+}
+
+async function saveDb() {
+  if (!dirty || !dbReady) return;
   dirty = false;
   const cutoff = dayKey(Date.now() - 120 * 86400000);
   for (const k of Object.keys(db.daily)) if (k < cutoff) delete db.daily[k];
-  try { fs.writeFileSync(DATA_FILE + ".tmp", JSON.stringify(db)); fs.renameSync(DATA_FILE + ".tmp", DATA_FILE); }
-  catch (e) { console.error("data.json saqlanmadi:", e.message); }
+  try {
+    const s = JSON.stringify(db);
+    if (USE_REDIS) await redis(["SET", DB_KEY, s]);
+    else { fs.writeFileSync(DATA_FILE + ".tmp", s); fs.renameSync(DATA_FILE + ".tmp", DATA_FILE); }
+  } catch (e) {
+    dirty = true; // keyingi safar qayta uriniladi
+    console.error("Baza saqlanmadi:", e.message);
+  }
 }
-setInterval(saveDb, 15000);
-process.on("SIGTERM", () => { saveDb(); process.exit(0); });
+setInterval(saveDb, USE_REDIS ? 60000 : 15000); // Upstash bepul limitini tejash uchun daqiqada bir marta
+process.on("SIGTERM", async () => { await saveDb(); process.exit(0); });
+loadDb();
 
 function dayKey(ms = Date.now()) { return new Date(ms + 5 * 3600000).toISOString().slice(0, 10); } // O‘zbekiston vaqti
 const dayRec = (k = dayKey()) => (db.daily[k] ||= { u: [], o: 0, FQ: 0, QF: 0 });
@@ -394,6 +437,7 @@ function stats() {
       .filter((x) => x.n)
       .sort((x, y) => y.avg - x.avg || y.n - x.n)
       .slice(0, 40),
+    storage: { redis: USE_REDIS, ready: dbReady },
     wialon: wstate,
     recent: users.sort((x, y) => y.last - x.last).slice(0, 15).map((u) => ({ n: u.n, u: u.u, last: u.last, opens: u.opens })),
     broadcast: bc,
