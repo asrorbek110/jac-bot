@@ -79,13 +79,15 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
 #close{position:absolute;top:6px;right:10px;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:14px;cursor:pointer}
 #close[hidden]{display:none}
 /* davlat raqami ko‘rinishidagi belgi */
-#plate{display:inline-flex;align-items:stretch;margin:6px 0 8px;border:2px solid #14202b;border-radius:8px;background:#fff;color:#0b1117;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.35);font-family:"Arial Narrow",Arial,sans-serif}
-#plate .uz{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px 6px;background:#1b4fb8;color:#fff;font-size:10px;font-weight:800;line-height:1}
-#plate .uz::before{content:"";width:16px;height:9px;border-radius:1px;background:linear-gradient(#1aa7d6 0 33%,#fff 33% 66%,#2db35a 66%)}
-#plateTxt{padding:2px 12px;font-size:26px;font-weight:900;letter-spacing:.06em;line-height:1.15;white-space:nowrap}
+#plate{display:inline-flex;align-items:stretch;margin:6px 0 8px;border:2px solid #111;border-radius:8px;background:#fff;color:#111;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.35);font-family:Arial,"Helvetica Neue",sans-serif}
+#plateCode{display:flex;align-items:center;padding:0 10px;font-size:26px;font-weight:900;border-right:2px solid #111}
+#plateTxt{padding:2px 10px;font-size:26px;font-weight:900;letter-spacing:.04em;line-height:1.15;white-space:nowrap}
+#plate .pf{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 7px 0 1px}
+#plate .flag{display:block;width:19px;height:12px;border:1px solid #9aa;border-radius:1px;background:linear-gradient(#1aa7d6 0 33%,#fff 33% 66%,#2db35a 66%)}
+#plate em{font-style:normal;font-size:11px;font-weight:800;color:#1b9fd0;letter-spacing:.04em;line-height:1}
 #plate.tag{background:transparent;border:0;box-shadow:none;color:var(--text);margin:4px 0 6px}
-#plate.tag .uz{display:none}
-#plate.tag #plateTxt{padding:0;font-size:18px;letter-spacing:0;font-family:inherit}
+#plate.tag #plateCode,#plate.tag .pf{display:none}
+#plate.tag #plateTxt{padding:0;font-size:18px;letter-spacing:0}
 #cap{margin-bottom:2px}
 #driver{margin-top:0}
 .rrow{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
@@ -168,7 +170,7 @@ path.flow{animation:flow 1s linear infinite}
     <div id="show">
       <div id="road"></div>
       <div id="speed"><i></i><i></i><i></i><i></i><i></i></div>
-      <div id="van"><img src="/jac.png" alt="" onerror="this.parentNode.remove()"><i class="hl a"></i><i class="hl b"></i></div>
+      <div id="van"><img src="/van.png" alt="" onerror="this.parentNode.remove()"><i class="hl a"></i><i class="hl b"></i></div>
     </div>
   </div>
   <p id="pick">Yo‘nalishni tanlang</p>
@@ -179,8 +181,8 @@ path.flow{animation:flow 1s linear infinite}
 <section id="sheet" class="glass">
   <button id="handle" aria-label="Ro‘yxatni ochish"></button>
   <div id="hero" class="none">
-    <div id="eta"><b id="etaNum">–</b><span id="etaUnit"></span><div id="etaVan"><img src="/jac.png" alt=""><i class="hl a"></i><i class="hl b"></i></div></div>
-    <div id="info"><div id="cap">Eng yaqin mikroavtobus</div><div id="plate" class="tag"><b class="uz">UZ</b><span id="plateTxt">Qidirilmoqda…</span></div><div id="driver" hidden></div><div class="sub" id="sub"></div></div>
+    <div id="eta"><b id="etaNum">–</b><span id="etaUnit"></span><div id="etaVan"><img src="/van.png" alt=""><i class="hl a"></i><i class="hl b"></i></div></div>
+    <div id="info"><div id="cap">Eng yaqin mikroavtobus</div><div id="plate" class="tag"><b id="plateCode"></b><span id="plateTxt">Qidirilmoqda…</span><span class="pf"><i class="flag"></i><em>UZ</em></span></div><div id="driver" hidden></div><div class="sub" id="sub"></div></div>
     <button id="close" hidden aria-label="Eng yaqiniga qaytish">✕</button>
     <a class="call" id="call" href="#" hidden aria-label="Haydovchiga qo‘ng‘iroq">📞</a>
   </div>
@@ -290,7 +292,7 @@ function glide(m, lat, lon) {
   };
   m._r = requestAnimationFrame(step);
 }
-const icon = (c) => L.divIcon({ className: "", html: `<div class="pin ${c}"><img src="/jac.png" alt="" onerror="this.replaceWith('🚐')"></div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
+const icon = (c) => L.divIcon({ className: "", html: `<div class="pin ${c}"><img src="/van.png" alt="" onerror="this.replaceWith('🚐')"></div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
 
 // Mashina izi: faqat oxirgi 60 soniya, yangi qismi yorqin va yo‘g‘on, eskisi xira va ingichka
 const TRAIL_MS = 60000;
@@ -349,10 +351,20 @@ const fmtKm = (k) => (k < 1 ? `${Math.round(k * 100) * 10} m` : `${k.toFixed(1)}
 const rank = (e) => (e.state === "here" ? 0 : e.state === "move" ? e.min : 1000 + e.km);
 const rowLabel = (e) => ({ here: "Hozir", move: e.min + " daq", wait: "Turibdi", stale: "Signal yo‘q" })[e.state];
 
-const fmtPlate = (p) => String(p).toUpperCase().replace(/\s+/g, "")
-  .replace(/^(\d{2})(\d{3})([A-Z]{3})$/, "$1 $2 $3")
-  .replace(/^(\d{2})([A-Z])(\d{3})([A-Z]{2})$/, "$1 $2 $3 $4");
-function setPlate(txt, real) { $("plateTxt").textContent = txt; $("plate").classList.toggle("tag", !real); }
+function plateParts(p) {
+  const s = String(p).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  let m = s.match(/^(\d{2})(\d{3})([A-Z]{3})$/);
+  if (m) return { code: m[1], rest: m[2] + " " + m[3] };
+  m = s.match(/^(\d{2})([A-Z])(\d{3})([A-Z]{2})$/);
+  if (m) return { code: m[1], rest: m[2] + " " + m[3] + " " + m[4] };
+  return null;
+}
+function setPlate(p, real) {
+  const x = real ? plateParts(p) : null;
+  $("plateCode").textContent = x ? x.code : "";
+  $("plateTxt").textContent = x ? x.rest : p;
+  $("plate").classList.toggle("tag", !x);
+}
 
 function render() {
   const all = buses.filter((b) => b.online && b.onRoute && !b.offDuty);
@@ -391,7 +403,7 @@ function render() {
   }
   const showKm = e.state === "move";
   const g = b.rating || { avg: 0, n: 0 };
-  setPlate(fmtPlate(b.plate), true);
+  setPlate(b.plate, true);
   $("driver").hidden = !b.driver;
   $("driver").textContent = "👤 " + b.driver + (g.n ? `   ★ ${g.avg.toFixed(1)}` : "");
   $("sub").textContent = [showKm ? fmtKm(e.km) : "", b.speed >= 5 ? Math.round(b.speed) + " km/soat" : "", extra].filter(Boolean).join(" · ");
