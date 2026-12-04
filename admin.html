@@ -50,7 +50,7 @@ button:disabled{opacity:.5}
     <div class="card"><h2>Hozir onlayn</h2><div class="big acc" id="online">–</div><div class="sub">oxirgi 1,5 daqiqada</div></div>
     <div class="card"><h2>Bugun kirganlar</h2><div class="big" id="tUsers">–</div><div class="sub" id="tOpens"></div></div>
     <div class="card"><h2>Jami foydalanuvchi</h2><div class="big" id="total">–</div><div class="sub" id="newToday"></div></div>
-    <div class="card"><h2>Mashinalar onlayn</h2><div class="big" id="busOn">–</div><div class="sub" id="busSub"></div></div>
+    <div class="card"><h2>Liniyadagi mashinalar</h2><div class="big" id="busOn">–</div><div class="sub" id="busSub"></div></div>
 
     <div class="card wide"><h2>Oxirgi 7 kun (noyob foydalanuvchilar)</h2><div class="bars" id="bars"></div></div>
 
@@ -59,6 +59,7 @@ button:disabled{opacity:.5}
       <div class="sub" style="margin-top:12px" id="sTotal"></div>
     </div>
 
+    <div class="card wide"><h2>Haydovchilar reytingi</h2><div id="rat"></div></div>
     <div class="card wide"><h2>Signali yo‘q mashinalar</h2><div id="off"></div></div>
     <div class="card wide"><h2>Oxirgi foydalanuvchilar</h2><div id="users"></div></div>
 
@@ -88,7 +89,7 @@ function show(s) {
   $("app").hidden = false;
   num("online", s.online); num("tUsers", s.today.users); num("tOpens", `${s.today.opens} marta ochildi`);
   num("total", s.totalUsers); num("newToday", `bugun yangi: ${s.newToday}`);
-  num("busOn", `${s.buses.online}/${s.buses.total}`); num("busSub", `${s.buses.moving} tasi yurmoqda, ${s.buses.online - s.buses.moving} tasi turibdi`);
+  num("busOn", `${s.buses.line}/${s.buses.total}`); num("busSub", `${s.buses.moving} tasi yurmoqda, ${s.buses.off} tasi liniyada emas`);
   $("wd").className = "dot " + (s.wialon.ok ? "ok" : "bad");
   $("wd").title = s.wialon.ok ? "Wialon ulangan" : "Wialon xato: " + s.wialon.err;
 
@@ -107,6 +108,10 @@ function show(s) {
   $("users").innerHTML = s.recent.length
     ? s.recent.map((u) => `<div class="row"><span class="n">${esc(u.n || "Noma’lum")} ${u.u ? `<span class="m">@${esc(u.u)}</span>` : ""}</span><span class="m">${u.opens}× · ${ago(u.last)}</span></div>`).join("")
     : '<div class="sub">Hali hech kim kirmagan</div>';
+
+  $("rat").innerHTML = (s.ratings || []).length
+    ? s.ratings.map((r) => `<div class="row"><span class="n"><b>${esc(r.plate)}</b> ${esc(r.driver)}</span><span class="m">★ ${r.avg.toFixed(1)} · ${r.n} ta</span></div>`).join("")
+    : '<div class="sub">Hali baho qo‘yilmagan</div>';
 
   const b = s.broadcast;
   num("bc", b ? `Oxirgi yuborish: ${b.sent}/${b.total} yetdi, ${b.failed} xato${b.done ? " ✅" : " …yuborilmoqda"}` : "");
