@@ -30,10 +30,10 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
 #title .sw{color:var(--muted);animation:swing 1.2s ease-in-out 1.4s infinite}
 .ch{display:inline-block;opacity:0;animation:letter .9s cubic-bezier(.2,.9,.25,1) forwards;animation-delay:calc(var(--i)*60ms + .25s)}
 #tag{margin:12px 0 0;color:var(--muted);font-size:16px;animation:rise .8s 1.2s cubic-bezier(.2,.9,.25,1) both}
-#show{position:relative;width:min(94vw,400px);aspect-ratio:10/7;margin-top:14px;animation:cardIn .9s cubic-bezier(.2,.9,.25,1) .3s both}
+#show{position:relative;width:min(76vw,300px);max-height:210px;aspect-ratio:10/7;margin:10px auto 0;animation:cardIn .9s cubic-bezier(.2,.9,.25,1) .3s both}
 #show::before{content:"";position:absolute;z-index:0;left:6%;right:6%;bottom:0;height:24%;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 60%,transparent),transparent);filter:blur(12px);animation:glow 2.6s ease-in-out 1.6s infinite both}
 #van{position:absolute;inset:0;z-index:2;animation:arrive 1.7s cubic-bezier(.12,.8,.2,1) .8s both,bob 2.6s ease-in-out 2.6s infinite}
-#van img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 16px 14px rgba(0,0,0,.5))}
+#van img{display:block;width:100%;height:100%;max-width:100%;max-height:210px;object-fit:contain;filter:drop-shadow(0 12px 10px rgba(0,0,0,.45))}
 .hl{position:absolute;width:11%;aspect-ratio:1;margin:-5.5% 0 0 -5.5%;border-radius:50%;background:radial-gradient(circle,#fff 0%,rgba(255,226,140,.85) 28%,transparent 70%);mix-blend-mode:screen;opacity:0;animation:flash 2.6s ease-in-out 2.6s infinite}
 .hl.a{left:42.5%;top:53%}.hl.b{left:5%;top:51%;width:8%}
 #speed{position:absolute;inset:0;z-index:1;pointer-events:none}
@@ -170,7 +170,7 @@ path.flow{animation:flow 1s linear infinite}
     <div id="show">
       <div id="road"></div>
       <div id="speed"><i></i><i></i><i></i><i></i><i></i></div>
-      <div id="van"><img src="/van.png" alt="" onerror="this.parentNode.remove()"><i class="hl a"></i><i class="hl b"></i></div>
+      <div id="van"><img src="/van.png" alt="Mikroavtobus" onerror="this.onerror=null;this.src='/jac.png'"><i class="hl a"></i><i class="hl b"></i></div>
     </div>
   </div>
   <p id="pick">Yo‘nalishni tanlang</p>
@@ -181,7 +181,7 @@ path.flow{animation:flow 1s linear infinite}
 <section id="sheet" class="glass">
   <button id="handle" aria-label="Ro‘yxatni ochish"></button>
   <div id="hero" class="none">
-    <div id="eta"><b id="etaNum">–</b><span id="etaUnit"></span><div id="etaVan"><img src="/van.png" alt=""><i class="hl a"></i><i class="hl b"></i></div></div>
+    <div id="eta"><b id="etaNum">–</b><span id="etaUnit"></span><div id="etaVan"><img src="/van.png" alt="Mikroavtobus" onerror="this.onerror=null;this.src='/jac.png'"><i class="hl a"></i><i class="hl b"></i></div></div>
     <div id="info"><div id="cap">Eng yaqin mikroavtobus</div><div id="plate" class="tag"><b id="plateCode"></b><span id="plateTxt">Qidirilmoqda…</span><span class="pf"><i class="flag"></i><em>UZ</em></span></div><div id="driver" hidden></div><div class="sub" id="sub"></div></div>
     <button id="close" hidden aria-label="Eng yaqiniga qaytish">✕</button>
     <a class="call" id="call" href="#" hidden aria-label="Haydovchiga qo‘ng‘iroq">📞</a>
