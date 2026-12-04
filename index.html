@@ -292,14 +292,14 @@ function glide(m, lat, lon) {
 }
 const icon = (c) => L.divIcon({ className: "", html: `<div class="pin ${c}"><img src="/jac.png" alt="" onerror="this.replaceWith('🚐')"></div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
 
-// Mashina izi: faqat oxirgi 25 soniya, yangi qismi yorqin va yo‘g‘on, eskisi xira va ingichka
-const TRAIL_MS = 25000;
+// Mashina izi: faqat oxirgi 60 soniya, yangi qismi yorqin va yo‘g‘on, eskisi xira va ingichka
+const TRAIL_MS = 60000;
 function drawTrail(id, head) {
   const T = trailLn[id], t = trails[id];
   if (!T || !t || !head) return;
   const now = Date.now(), old = t.slice(0, -1);
   const part = (ms) => { const p = [...old.filter((q) => now - q[2] < ms), head]; return p.length > 1 ? p : []; };
-  T.a.setLatLngs(part(TRAIL_MS)); T.b.setLatLngs(part(16000)); T.c.setLatLngs(part(8000));
+  T.a.setLatLngs(part(TRAIL_MS)); T.b.setLatLngs(part(40000)); T.c.setLatLngs(part(20000));
 }
 function syncTrail(b, c) {
   const t = trails[b.id];
