@@ -146,6 +146,26 @@ function trailsOut() {
   return out;
 }
 
+// Liniyadan chiqqan (uyiga ketgan) mashinalarni aniqlash: uzoq vaqt bir joyda turib qolsa, xaritadan yashiriladi.
+// Yana yura boshlasa, o‘zi darrov qaytib chiqadi.
+const IDLE_AWAY_MIN = 15; // terminaldan uzoqda shuncha daqiqa turib qolsa -> liniyada emas
+const IDLE_TERMINAL_MIN = 60; // vokzal/Quva terminalida kutish uchun ko‘proq vaqt beriladi
+const still = {};
+function idleMin(u) {
+  const p = toXY(u.pos.y, u.pos.x), now = Date.now(), s = still[u.id];
+  if (!s || Math.hypot(p.x - s.x, p.y - s.y) > 0.15) { // 150 m dan ko‘p siljigan bo‘lsa, hisob qaytadan boshlanadi
+    still[u.id] = { x: p.x, y: p.y, since: now };
+    return 0;
+  }
+  return (now - s.since) / 60000;
+}
+function isOffDuty(u, idle) {
+  if ((u.pos.s || 0) >= 5) return false;
+  const p = toXY(u.pos.y, u.pos.x);
+  const nearTerminal = Math.min(Math.hypot(p.x, p.y), Math.hypot(p.x - Q.x, p.y - Q.y)) < 0.6;
+  return idle > (nearTerminal ? IDLE_TERMINAL_MIN : IDLE_AWAY_MIN);
+}
+
 // Oxirgi 10 daqiqadagi o‘rtacha harakat tezligi (to‘xtab turgan paytlar hisobga olinmaydi)
 const spd = {};
 function avgSpeed(u) {
@@ -236,18 +256,22 @@ async function refresh() {
         const d = findDriver(u.nm);
         const cor = corridor(u.pos.y, u.pos.x);
         pushTrail(u);
+        const idle = idleMin(u);
         return {
         id: u.id,
         name: u.nm, // Wialon’dagi unit nomi
         plate: d ? d.plate : u.nm,
         driver: d ? d.name : field(u, ["haydovchi", "driver", "водитель"]),
         phone: d ? realPhone(d.phone) : "",
+        rating: d ? ratingOf(d.plate) : null,
         routes: routesByUnit[u.id] || [],
         lat: u.pos.y,
         lon: u.pos.x,
         speed: u.pos.s || 0,
         time: u.pos.t,
         online: now - u.pos.t < 10 * 60, // 10 daqiqadan yangi bo‘lsa
+        idle: Math.round(idle), // necha daqiqadan beri bir joyda turibdi
+        offDuty: isOffDuty(u, idle),
         dir: direction(u, cor.t),
         t: cor.t, // yo‘ldagi o‘rni: 0 = Farg‘ona, 1 = Quva
         age: now - u.pos.t, // signal necha soniya oldin kelgan
@@ -274,8 +298,18 @@ setInterval(refresh, 5000);
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "data.json");
 let db = { users: {}, daily: {} };
 try { db = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch (e) {}
+db.ratings ||= {}; // haydovchi baholari: { raqam: { foydalanuvchiId: [yulduz, vaqt] } }
 let dirty = false;
 const sessions = new Map(); // foydalanuvchi -> oxirgi faollik vaqti
+
+// Haydovchining o‘rtacha bahosi (kesh bilan)
+const aggCache = {};
+function ratingOf(plate) {
+  if (aggCache[plate]) return aggCache[plate];
+  const r = Object.values(db.ratings[plate] || {});
+  const n = r.length;
+  return (aggCache[plate] = { avg: n ? +(r.reduce((s, x) => s + x[0], 0) / n).toFixed(2) : 0, n });
+}
 
 function saveDb() {
   if (!dirty) return;
@@ -350,9 +384,16 @@ function stats() {
     buses: {
       total: bs.length,
       online: on.length,
+      line: on.filter((x) => !x.offDuty).length, // liniyada ishlayotganlar
+      off: on.filter((x) => x.offDuty).length, // uyiga ketganlar (yashirilgan)
       moving: on.filter((b) => b.speed >= 5).length,
       offline: bs.filter((b) => !b.online).sort((x, y) => y.age - x.age).slice(0, 12).map((b) => ({ plate: b.plate, driver: b.driver, ageMin: Math.round(b.age / 60) })),
     },
+    ratings: Object.keys(db.ratings)
+      .map((p) => ({ plate: p, driver: (DRIVERS_BY_PLATE[norm(p)] || {}).name || "", ...ratingOf(p) }))
+      .filter((x) => x.n)
+      .sort((x, y) => y.avg - x.avg || y.n - x.n)
+      .slice(0, 40),
     wialon: wstate,
     recent: users.sort((x, y) => y.last - x.last).slice(0, 15).map((u) => ({ n: u.n, u: u.u, last: u.last, opens: u.opens })),
     broadcast: bc,
@@ -392,6 +433,20 @@ app.post("/api/track", (req, res) => {
   res.json({ ok: true });
 });
 
+// Yo‘lovchi haydovchini baholaydi (1–5). Har bir odam har bir haydovchiga bitta baho beradi, qayta bossa yangilanadi.
+app.post("/api/rate", (req, res) => {
+  const u = tgUser(req, 7 * 86400);
+  if (!u) return res.status(403).json({ error: "Telegram ichida oching" });
+  const body = req.body || {};
+  const d = DRIVERS_BY_PLATE[norm(body.plate)];
+  const s = Math.round(Number(body.stars));
+  if (!d || !(s >= 1 && s <= 5)) return res.status(400).json({ error: "noto‘g‘ri so‘rov" });
+  (db.ratings[d.plate] ||= {})[u.id] = [s, Date.now()];
+  delete aggCache[d.plate];
+  dirty = true;
+  res.json(ratingOf(d.plate));
+});
+
 const adminOnly = (req, res, next) => {
   const u = tgUser(req, 86400);
   if (!u || !ADMIN_IDS.has(String(u.id))) return res.status(403).json({ error: "ruxsat yo‘q" });
@@ -416,6 +471,12 @@ app.post("/api/admin/broadcast", adminOnly, (req, res) => {
 });
 
 app.listen(PORT, () => console.log(`Server ${PORT}-portda ishlayapti`));
+
+// Render bepul tarifida 15 daqiqa so‘rov bo‘lmasa server uxlab qoladi.
+// Ishlab turganda har 10 daqiqada o‘ziga so‘rov yuborib, uxlatmaymiz.
+setInterval(() => {
+  fetch(WEBAPP_URL.replace(/\/+$/, "") + "/health").catch(() => {});
+}, 10 * 60 * 1000);
 
 // ---------------------------------------------------------------- Telegram bot
 const bot = new TelegramBot(BOT_TOKEN, { polling: true });
