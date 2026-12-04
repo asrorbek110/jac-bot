@@ -451,7 +451,14 @@ app.use(express.json({ limit: "10kb" }));
 
 // Faqat kerakli fayllarni beramiz (bot.js ni oshkor qilmaslik uchun)
 app.get("/", (req, res) => res.sendFile(path.join(__dirname, "index.html")));
-app.get("/jac.png", (req, res) => res.sendFile(path.join(__dirname, "jac.png")));
+// Mashina rasmi. Yangi nom: van.png (eski jac.png / jac.png.png fayllar bilan adashmaslik uchun).
+// van.png bo‘lmasa, eski nomlar zaxira sifatida ishlatiladi. no-cache: rasm almashtirilsa, darrov yangisi ko‘rinadi.
+app.get(["/van.png", "/jac.png"], (req, res) => {
+  const f = ["van.png", "jac.png.png", "jac.png"].map((n) => path.join(__dirname, n)).find((p) => fs.existsSync(p));
+  if (!f) return res.status(404).end();
+  res.set("Cache-Control", "no-cache");
+  res.type("png").sendFile(f);
+});
 
 app.get("/api/trails", (req, res) => {
   res.set("Cache-Control", "no-store");
