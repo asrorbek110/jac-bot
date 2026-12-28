@@ -1,5 +1,6 @@
 // bot.js — Telegram bot + Wialon + web server (Render uchun)
 // Kerakli Environment Variables: BOT_TOKEN, WEBAPP_URL, WIALON_HOST, WIALON_TOKEN
+
 const express = require("express");
 const path = require("path");
 const fs = require("fs");
@@ -449,7 +450,11 @@ const app = express();
 app.use(express.json({ limit: "10kb" }));
 
 // Faqat kerakli fayllarni beramiz (bot.js ni oshkor qilmaslik uchun)
-app.get("/", (req, res) => res.sendFile(path.join(__dirname, "index.html")));
+// no-cache: Telegram eski sahifani eslab qolmasin, yangilanish darrov ko‘rinsin
+app.get("/", (req, res) => {
+  res.set("Cache-Control", "no-cache");
+  res.sendFile(path.join(__dirname, "index.html"));
+});
 // Mashina rasmi. Yangi nom: van.png (eski jac.png / jac.png.png fayllar bilan adashmaslik uchun).
 // van.png bo‘lmasa, eski nomlar zaxira sifatida ishlatiladi. no-cache: rasm almashtirilsa, darrov yangisi ko‘rinadi.
 app.get(["/van.png", "/jac.png"], (req, res) => {
