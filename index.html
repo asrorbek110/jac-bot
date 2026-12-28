@@ -239,7 +239,7 @@ html,body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transpa
 <section id="sheet" class="glass">
   <button id="handle" aria-label="Ro‘yxatni ochish"></button>
   <div id="hero" class="none">
-    <div id="eta"><b id="etaNum">–</b><span id="etaUnit"></span><div id="etaVan"><img src="/van.png" alt=""><i class="hl a"></i><i class="hl b"></i></div></div>
+    <div id="eta"><b id="etaNum">–</b><span id="etaUnit"></span><div id="etaVan"><img src="/van.png" alt="" style="width:100%;height:auto;max-width:100%"><i class="hl a"></i><i class="hl b"></i></div></div>
     <div id="info"><div id="cap">Eng yaqin mikroavtobus</div><div id="plate" class="tag"><b id="plateCode"></b><span id="plateTxt">Qidirilmoqda…</span><span class="pf"><i class="flag"></i><em>UZ</em></span></div><div id="driver" hidden></div><div class="sub" id="sub"></div></div>
     <button id="close" hidden aria-label="Eng yaqiniga qaytish">✕</button>
     <a class="call" id="call" href="#" hidden aria-label="Haydovchiga qo‘ng‘iroq">📞</a>
@@ -463,12 +463,14 @@ function render() {
   if (!first) {
     setNum("–"); $("etaUnit").textContent = ""; $("cap").textContent = "Eng yaqin mikroavtobus";
     setPlate("Hozircha mashina yo‘q", false); $("sub").textContent = `${org().name} tomon yo‘lda mikroavtobus topilmadi`; $("call").hidden = true;
-    clearRoute(); $("list").innerHTML = ""; $("driver").hidden = true; $("eta").classList.remove("here"); $("track").hidden = true;
+    clearRoute(); $("list").innerHTML = ""; $("driver").hidden = true; $("eta").classList.remove("here"); $("eta").style.width = $("eta").style.maxWidth = ""; $("track").hidden = true;
     return;
   }
   const { b, e } = first;
   const comes = qualifies(b), cap = $("cap"), unit = $("etaUnit");
-  $("eta").classList.toggle("here", e.state === "here"); // shu yerda turgan mashina: raqam o‘rniga rasm, faralar miltillaydi
+  const isHere = e.state === "here";
+  $("eta").classList.toggle("here", isHere);
+  $("eta").style.width = $("eta").style.maxWidth = isHere ? "112px" : ""; // rasm butun panelni qoplab olmasligi uchun (qo‘shimcha himoya) // shu yerda turgan mashina: raqam o‘rniga rasm, faralar miltillaydi
   let extra = "";
   if (e.state === "here") { setNum("Hozir"); unit.textContent = "shu yerda"; cap.textContent = `${t.at} turibdi`; }
   else if (e.state === "stale") { setNum("–"); unit.textContent = "signal yo‘q"; cap.textContent = `Signal ${Math.max(1, Math.round(b.age / 60))} daqiqa oldin uzilgan`; }
