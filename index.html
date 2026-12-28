@@ -212,6 +212,21 @@ html,body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transpa
 #eta.here{flex:none;width:112px;min-width:112px;max-width:112px;overflow:hidden}
 #etaVan{max-width:100%}
 #etaVan img{width:100%;height:auto;max-width:100%}
+/* ixchamroq o‘lchamlar: mashina rasmi, raqam va yo‘l chizig‘i kichraytirildi */
+#hero{gap:10px;padding:2px 14px 10px}
+#eta.here{width:88px;min-width:88px;max-width:88px;padding:4px 4px 2px;border-radius:16px}
+#plate{margin:3px 0 5px;border-radius:7px}
+#plateCode{padding:0 8px;font-size:20px}
+#plateTxt{padding:1px 8px;font-size:20px;letter-spacing:.03em}
+#plate .pf{padding:0 5px 0 1px;gap:1px}
+#plate .flag{width:15px;height:10px}
+#plate em{font-size:9px}
+#plate.tag #plateTxt{font-size:16px}
+#cap{font-size:11px}
+#driver{font-size:15px}
+#track{height:4px;margin:0 20px 12px}
+#track b{top:-9px;font-size:14px}
+#track::after{top:-10px;right:-6px;font-size:12px}
 </style>
 </head>
 <body>
@@ -470,7 +485,7 @@ function render() {
   const comes = qualifies(b), cap = $("cap"), unit = $("etaUnit");
   const isHere = e.state === "here";
   $("eta").classList.toggle("here", isHere);
-  $("eta").style.width = $("eta").style.maxWidth = isHere ? "112px" : ""; // rasm butun panelni qoplab olmasligi uchun (qo‘shimcha himoya) // shu yerda turgan mashina: raqam o‘rniga rasm, faralar miltillaydi
+  $("eta").style.width = $("eta").style.maxWidth = isHere ? "88px" : ""; // rasm butun panelni qoplab olmasligi uchun (qo‘shimcha himoya) // shu yerda turgan mashina: raqam o‘rniga rasm, faralar miltillaydi
   let extra = "";
   if (e.state === "here") { setNum("Hozir"); unit.textContent = "shu yerda"; cap.textContent = `${t.at} turibdi`; }
   else if (e.state === "stale") { setNum("–"); unit.textContent = "signal yo‘q"; cap.textContent = `Signal ${Math.max(1, Math.round(b.age / 60))} daqiqa oldin uzilgan`; }
