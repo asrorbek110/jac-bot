@@ -536,18 +536,37 @@ setInterval(() => {
 // ---------------------------------------------------------------- Telegram bot
 const bot = new TelegramBot(BOT_TOKEN, { polling: true });
 
+
 bot.onText(/\/start/, (msg) => {
   if (msg.from) touchUser(msg.from);
+
   bot.sendMessage(
     msg.chat.id,
-    "Salom! Eng yaqin mikroavtobusni topish uchun xaritani oching.",
+    `Assalomu alaykum! 👋
+
+🚐 Dolina JAC Bot xizmatiga xush kelibsiz!
+
+Endi Farg‘ona ⇄ Quva yo‘nalishida mikroavtobus kutib vaqtingizni yo‘qotmang!
+
+📍 Mikroavtobuslarni xaritada jonli kuzating.
+⏱ Sizga qancha vaqtda yetib kelishini bilib oling.
+📞 Haydovchi bilan bir tugma orqali bog‘laning.
+🚘 Yo‘nalishdagi boshqa mikroavtobuslarni ham ko‘ring.
+
+Safaringizni oldindan rejalashtiring va vaqtingizni tejang! 😊
+
+👇 Mikroavtobuslarni ko‘rish uchun quyidagi tugmani bosing:`,
     {
       reply_markup: {
-        inline_keyboard: [[{ text: "🚐 Mikroavtobuslarni ko‘rish", web_app: { url: WEBAPP_URL } }]],
+        inline_keyboard: [[{
+          text: "🗺️ Xaritani ochish",
+          web_app: { url: WEBAPP_URL }
+        }]],
       },
     }
   );
 });
+
 
 bot
   .setChatMenuButton({
