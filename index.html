@@ -227,6 +227,10 @@ html,body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transpa
 #track{height:4px;margin:0 20px 12px}
 #track b{top:-9px;font-size:14px}
 #track::after{top:-10px;right:-6px;font-size:12px}
+/* фары точно на фарах: рамка .vb имеет те же пропорции, что и фото */
+#van{display:flex;justify-content:center;align-items:flex-end}
+#van .vb{position:relative;height:100%;aspect-ratio:900/631}
+#van .vb img{display:block;width:100%;height:100%;object-fit:fill}
 </style>
 </head>
 <body>
@@ -243,7 +247,7 @@ html,body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transpa
       <div id="sky"></div>
       <div id="roadbar"><i></i></div>
       <div id="speed"><i></i><i></i><i></i><i></i><i></i></div>
-      <div id="van"><img src="/van.png" alt="" onerror="this.parentNode.remove()"><i class="hl a"></i><i class="hl b"></i></div>
+      <div id="van"><div class="vb"><img src="/van.png" alt="" onerror="this.closest('#van').remove()"><i class="hl a"></i><i class="hl b"></i></div></div>
     </div>
   </div>
   <p id="pick">Yo‘nalishni tanlang</p>
