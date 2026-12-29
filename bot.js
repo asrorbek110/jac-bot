@@ -43,7 +43,7 @@ const DRIVERS = {
   "40318RCA": { name: "Shuhrat", phone: "+998 91 651 23 45" },
   "40316RCA": { name: "Azizhon", phone: "+998 99 649 61 56" },
   "40298RCA": { name: "YahYo", phone: "+998 90 100 00 00" },
-  "40296RCA": { name: "Sharobiddin", phone: "+998 91 114 52 72 },
+  "40296RCA": { name: "Sharobiddin", phone: "+998 91 114 52 72" },
   "40287RCA": { name: "doniyorjon", phone: "+998 91 285 22 04" },
   "40274RCA": { name: "Zoirjon", phone: "+998 99 941 99 97" },
   "40260RCA": { name: "Umidjon", phone: "+998 91 045 47 77" },
