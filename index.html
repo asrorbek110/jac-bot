@@ -231,6 +231,13 @@ html,body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transpa
 #van{display:flex;justify-content:center;align-items:flex-end}
 #van .vb{position:relative;height:100%;aspect-ratio:900/631}
 #van .vb img{display:block;width:100%;height:100%;object-fit:fill}
+/* vaqt chiqmaydigan holatlarda (shu yerda, ketyapti, turibdi, signal yo‘q) mashina rasmi + pastida holat yozuvi */
+#eta.pic{flex:none;display:flex;flex-direction:column;align-items:center;width:88px;min-width:88px;max-width:88px;padding:4px 4px 3px;border-radius:16px;overflow:hidden;background:color-mix(in srgb,var(--accent) 14%,var(--bg));border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);color:var(--text)}
+#eta.pic #etaNum{display:none}
+#eta.pic #etaVan{display:block;order:1}
+#eta.pic #etaUnit{display:block;order:2;margin-top:2px;font-size:11px;font-weight:800;color:var(--muted)}
+#eta.here #etaUnit{color:var(--ok)}
+#eta:not(.here) #etaVan .hl{animation:none;opacity:0}
 </style>
 </head>
 <body>
@@ -482,14 +489,16 @@ function render() {
   if (!first) {
     setNum("–"); $("etaUnit").textContent = ""; $("cap").textContent = "Eng yaqin mikroavtobus";
     setPlate("Hozircha mashina yo‘q", false); $("sub").textContent = `${org().name} tomon yo‘lda mikroavtobus topilmadi`; $("call").hidden = true;
-    clearRoute(); $("list").innerHTML = ""; $("driver").hidden = true; $("eta").classList.remove("here"); $("eta").style.width = $("eta").style.maxWidth = ""; $("track").hidden = true;
+    clearRoute(); $("list").innerHTML = ""; $("driver").hidden = true; $("eta").classList.remove("here", "pic"); $("eta").style.width = $("eta").style.maxWidth = ""; $("track").hidden = true;
     return;
   }
   const { b, e } = first;
   const comes = qualifies(b), cap = $("cap"), unit = $("etaUnit");
   const isHere = e.state === "here";
+  const pic = e.state !== "move" || !comes; // vaqt chiqmaydigan holatlarda raqam o‘rniga mashina rasmi
   $("eta").classList.toggle("here", isHere);
-  $("eta").style.width = $("eta").style.maxWidth = isHere ? "88px" : ""; // rasm butun panelni qoplab olmasligi uchun (qo‘shimcha himoya) // shu yerda turgan mashina: raqam o‘rniga rasm, faralar miltillaydi
+  $("eta").classList.toggle("pic", pic);
+  $("eta").style.width = $("eta").style.maxWidth = pic ? "88px" : ""; // rasm butun panelni qoplab olmasligi uchun (qo‘shimcha himoya) // shu yerda turgan mashina: raqam o‘rniga rasm, faralar miltillaydi
   let extra = "";
   if (e.state === "here") { setNum("Hozir"); unit.textContent = "shu yerda"; cap.textContent = `${t.at} turibdi`; }
   else if (e.state === "stale") { setNum("–"); unit.textContent = "signal yo‘q"; cap.textContent = `Signal ${Math.max(1, Math.round(b.age / 60))} daqiqa oldin uzilgan`; }
