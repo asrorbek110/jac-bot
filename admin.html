@@ -12,11 +12,11 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:14px 14px calc(30px + env(safe-area-inset-bottom,0px))}
 header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-header h1{flex:1;margin:0;font-size:20px}
+header h1{flex:1;margin:0;font-size:22px;font-weight:900}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--muted);box-shadow:0 0 0 0 transparent}
 .dot.ok{background:var(--ok);animation:pulse 2s infinite}.dot.bad{background:var(--bad)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;animation:rise .5s cubic-bezier(.2,.9,.25,1) both}
+.card{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 7%,var(--card)),var(--card));border:1px solid var(--line);border-radius:18px;padding:14px;animation:rise .5s cubic-bezier(.2,.9,.25,1) both}
 .card h2{margin:0 0 10px;font-size:14px;color:var(--muted);font-weight:600}
 .big{font-size:34px;font-weight:900;line-height:1}
 .big.acc{color:var(--accent)}
@@ -37,6 +37,8 @@ button{border:0;border-radius:999px;padding:12px 18px;font-weight:700;font-size:
 button:disabled{opacity:.5}
 #warn{margin-bottom:12px;padding:12px 14px;border-radius:14px;font-size:13px;line-height:1.4;background:color-mix(in srgb,var(--bad) 16%,transparent);border:1px solid var(--bad)}
 #warn[hidden]{display:none}
+.tg{padding:7px 12px;font-size:12px;margin:0;flex:none}
+.tg.off{background:var(--line);color:var(--text)}
 #deny{display:none;text-align:center;margin-top:30vh;color:var(--muted)}
 @keyframes rise{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
 @keyframes grow{from{transform:scaleY(0)}to{transform:none}}
@@ -62,6 +64,9 @@ button:disabled{opacity:.5}
       <div class="sub" style="margin-top:12px" id="sTotal"></div>
     </div>
 
+    <div class="card wide"><h2>Mashinalar boshqaruvi</h2><div id="blist"></div><div class="sub">"Yashirish" bosilsa, mashina yo‘lovchilarga ko‘rinmaydi. Qayta bosilsa, qaytadi.</div></div>
+    <div class="card wide"><h2>Taklif va shikoyatlar</h2><div id="fbl"></div></div>
+    <div class="card wide"><h2>Qayerdan kelishdi</h2><div id="src"></div></div>
     <div class="card wide"><h2>Haydovchilar reytingi</h2><div id="rat"></div></div>
     <div class="card wide"><h2>Signali yo‘q mashinalar</h2><div id="off"></div></div>
     <div class="card wide"><h2>Oxirgi foydalanuvchilar</h2><div id="users"></div></div>
@@ -119,6 +124,16 @@ function show(s) {
     ? s.ratings.map((r) => `<div class="row"><span class="n"><b>${esc(r.plate)}</b> ${esc(r.driver)}</span><span class="m">★ ${r.avg.toFixed(1)} · ${r.n} ta</span></div>`).join("")
     : '<div class="sub">Hali baho qo‘yilmagan</div>';
 
+  const st = (b) => (b.hidden ? "yashirilgan" : b.off ? "liniyada emas" : b.online ? (b.moving ? "yurmoqda" : "turibdi") : "signal yo‘q");
+  $("blist").innerHTML = s.buses.list.length
+    ? s.buses.list.map((b) => `<div class="row"><span class="n"><b>${esc(b.plate)}</b> ${esc(b.driver)} <span class="m">${st(b)}</span></span><button class="tg ${b.hidden ? "off" : ""}" data-p="${esc(b.plate)}" data-h="${b.hidden ? 0 : 1}">${b.hidden ? "Ko‘rsatish" : "Yashirish"}</button></div>`).join("")
+    : '<div class="sub">Mashinalar topilmadi</div>';
+  $("fbl").innerHTML = s.feedback.length
+    ? s.feedback.map((f) => `<div class="row" style="align-items:flex-start"><span class="n" style="white-space:normal"><b>${f.type === "idea" ? "💡 Taklif" : "⚠️ Shikoyat"}${f.plate ? " · " + esc(f.plate) : ""}</b><br>${esc(f.text)}<br><span class="m">${esc(f.n || "Noma’lum")}${f.u ? " @" + esc(f.u) : ""} · ${ago(f.ts)}</span></span></div>`).join("")
+    : '<div class="sub">Hali xabar yo‘q</div>';
+  const SRC = { qr: "QR plakat", share: "Do‘st yuborgan", boshqa: "Boshqa" };
+  $("src").innerHTML = Object.entries(s.sources).sort((x, y) => y[1] - x[1]).map(([k, v]) => `<div class="row"><span class="n">${esc(SRC[k] || k)}</span><span class="m">${v} kishi</span></div>`).join("") || '<div class="sub">Ma’lumot yo‘q</div>';
+
   const b = s.broadcast;
   num("bc", b ? `Oxirgi yuborish: ${b.sent}/${b.total} yetdi, ${b.failed} xato${b.done ? " ✅" : " …yuborilmoqda"}` : "");
   $("send").disabled = !!(b && !b.done);
@@ -132,6 +147,14 @@ async function load() {
     show(await r.json());
   } catch (e) { num("status", "Aloqa yo‘q, qayta urinilmoqda…"); }
 }
+
+$("blist").onclick = async (e) => {
+  const btn = e.target.closest("button.tg");
+  if (!btn) return;
+  btn.disabled = true;
+  try { await fetch("/api/admin/hide", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ plate: btn.dataset.p, hidden: btn.dataset.h === "1" }) }); } catch (err) {}
+  load();
+};
 
 $("send").onclick = async () => {
   const text = $("msg").value.trim();
