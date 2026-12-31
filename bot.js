@@ -24,8 +24,10 @@ const ADMIN_IDS = new Set(
 );
 
 // ---------------------------------------------------------------- Haydovchilar
-// Kalit — mashina raqami (Wialon’dagi unit nomi bilan bir xil bo‘lishi kerak)
-const DRIVERS = {
+// Ro‘yxat drivers.js faylida (kalit — mashina raqami). Fayl topilmasa, bot ishlaydi, lekin ismlar chiqmaydi.
+let DRIVERS = {// Haydovchilar ro‘yxati. Kalit — mashina raqami (Wialon’dagi unit nomi bilan bir xil bo‘lishi kerak).
+// Bu faylni bot.js'dan alohida saqlang: bot.js yangilansa ham haydovchilar ma’lumoti o‘chib ketmaydi.
+
   "40S799JB": { name: "Shofyor", phone: "+998 12 123 12 12" },
   "40H774KA": { name: "Lochinbek", phone: "+998 12 345 67 89" },
   "40U527UB": { name: "Shofyor", phone: "+998 77 888 99 00" },
@@ -56,6 +58,7 @@ const DRIVERS = {
   "40061RCA": { name: "Bahrom", phone: "+998 90 111 11 89" },
   "40056RCA": { name: "Fazlidin", phone: "+998 94 490 60 40" },
 };
+try { DRIVERS = require("./drivers"); } catch (e) { console.error("drivers.js topilmadi:", e.message); }
 
 // Raqamni solishtirish uchun tozalash: bo‘shliq, tire va h.k. olib tashlanadi
 const norm = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -261,6 +264,7 @@ async function refresh() {
         id: u.id,
         name: u.nm, // Wialon’dagi unit nomi
         plate: d ? d.plate : u.nm,
+        hidden: !!db.hidden[d ? d.plate : u.nm], // admin paneldan yashirilgan
         driver: d ? d.name : field(u, ["haydovchi", "driver", "водитель"]),
         phone: d ? realPhone(d.phone) : "",
         rating: d ? ratingOf(d.plate) : null,
@@ -302,7 +306,7 @@ const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || "";
 const USE_REDIS = !!(REDIS_URL && REDIS_TOKEN);
 const DB_KEY = "jacbot:db";
 
-let db = { users: {}, daily: {}, ratings: {} }; // ratings: { raqam: { foydalanuvchiId: [yulduz, vaqt] } }
+let db = { users: {}, daily: {}, ratings: {}, hidden: {}, feedback: [] }; // hidden: admin yashirgan mashinalar, feedback: takliflar // ratings: { raqam: { foydalanuvchiId: [yulduz, vaqt] } }
 let dbReady = false; // baza to‘liq yuklanmaguncha saqlamaymiz, aks holda eski ma’lumot ustiga bo‘sh yozib yuborishimiz mumkin
 let dirty = false;
 const sessions = new Map(); // foydalanuvchi -> oxirgi faollik vaqti
@@ -337,7 +341,7 @@ async function loadDb() {
       try { loaded = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch (e) {}
     }
     if (loaded) db = loaded;
-    db.users ||= {}; db.daily ||= {}; db.ratings ||= {};
+    db.users ||= {}; db.daily ||= {}; db.ratings ||= {}; db.hidden ||= {}; db.feedback ||= [];
     for (const k of Object.keys(aggCache)) delete aggCache[k];
     dbReady = true;
     console.log(`Baza yuklandi (${USE_REDIS ? "Upstash" : "data.json"}): ${Object.keys(db.users).length} ta foydalanuvchi`);
@@ -427,9 +431,13 @@ function stats() {
     buses: {
       total: bs.length,
       online: on.length,
-      line: on.filter((x) => !x.offDuty).length, // liniyada ishlayotganlar
+      line: on.filter((x) => !x.offDuty && !x.hidden).length, // liniyada ishlayotganlar
       off: on.filter((x) => x.offDuty).length, // uyiga ketganlar (yashirilgan)
       moving: on.filter((b) => b.speed >= 5).length,
+      hiddenN: bs.filter((x) => x.hidden).length,
+      list: bs
+        .map((x) => ({ plate: x.plate, driver: x.driver, online: x.online, moving: x.speed >= 5, off: x.offDuty, hidden: !!x.hidden, ageMin: Math.round(x.age / 60) }))
+        .sort((p, q) => String(p.plate).localeCompare(String(q.plate))),
       offline: bs.filter((b) => !b.online).sort((x, y) => y.age - x.age).slice(0, 12).map((b) => ({ plate: b.plate, driver: b.driver, ageMin: Math.round(b.age / 60) })),
     },
     ratings: Object.keys(db.ratings)
@@ -438,6 +446,8 @@ function stats() {
       .sort((x, y) => y.avg - x.avg || y.n - x.n)
       .slice(0, 40),
     storage: { redis: USE_REDIS, ready: dbReady },
+    feedback: db.feedback.slice(0, 30),
+    sources: users.reduce((m, u) => ((m[u.src || "boshqa"] = (m[u.src || "boshqa"] || 0) + 1), m), {}),
     wialon: wstate,
     recent: users.sort((x, y) => y.last - x.last).slice(0, 15).map((u) => ({ n: u.n, u: u.u, last: u.last, opens: u.opens })),
     broadcast: bc,
@@ -471,7 +481,7 @@ app.get("/api/trails", (req, res) => {
 
 app.get("/api/buses", (req, res) => {
   res.set("Cache-Control", "no-store");
-  res.json(cache);
+  res.json({ ...cache, buses: cache.buses.filter((x) => !x.hidden) }); // yashirilganlar yo‘lovchiga ko‘rinmaydi
 });
 
 // UptimeRobot shu manzilni har 5 daqiqada ping qilsin
@@ -525,6 +535,90 @@ app.post("/api/admin/broadcast", adminOnly, (req, res) => {
   })();
 });
 
+
+// ---- Bot manzili (ulashish tugmasi va QR plakat uchun)
+let botUsername = "";
+
+app.get("/api/config", (req, res) => res.json({ bot: botUsername }));
+
+// ---- Taklif va shikoyat: adminlarga botda keladi va admin panelda saqlanadi
+const fbHits = new Map();
+app.post("/api/feedback", (req, res) => {
+  const u = tgUser(req, 7 * 86400);
+  if (!u) return res.status(403).json({ error: "Telegram ichida oching" });
+  const body = req.body || {};
+  const text = String(body.text || "").trim().slice(0, 600);
+  const type = body.type === "idea" ? "idea" : "complaint";
+  const plate = String(body.plate || "").trim().slice(0, 20);
+  if (text.length < 5) return res.status(400).json({ error: "matn qisqa" });
+  const now = Date.now();
+  const hits = (fbHits.get(u.id) || []).filter((t) => now - t < 3600000);
+  if (hits.length >= 5) return res.status(429).json({ error: "juda ko‘p, keyinroq yozing" }); // soatiga 5 tagacha
+  hits.push(now);
+  fbHits.set(u.id, hits);
+  const name = [u.first_name, u.last_name].filter(Boolean).join(" ");
+  db.feedback.unshift({ id: u.id, n: name, u: u.username || "", type, text, plate, ts: now });
+  db.feedback.length = Math.min(db.feedback.length, 200);
+  dirty = true;
+  const msg = `${type === "idea" ? "💡 Taklif" : "⚠️ Shikoyat"}${plate ? " · " + plate : ""}\n\n${text}\n\n— ${name || "Noma’lum"}${u.username ? " @" + u.username : ""} (${u.id})`;
+  for (const id of ADMIN_IDS) bot.sendMessage(id, msg).catch(() => {});
+  res.json({ ok: true });
+});
+
+// ---- Admin: mashinani yo‘lovchilardan yashirish yoki qaytarish
+app.post("/api/admin/hide", adminOnly, (req, res) => {
+  const plate = String((req.body && req.body.plate) || "").slice(0, 30);
+  if (!plate) return res.status(400).json({ error: "raqam yo‘q" });
+  const hidden = !!(req.body && req.body.hidden);
+  if (hidden) db.hidden[plate] = true; else delete db.hidden[plate];
+  for (const x of cache.buses) if (x.plate === plate) x.hidden = hidden; // darrov ta’sir qilsin
+  dirty = true;
+  res.json({ ok: true });
+});
+
+// ---- Chop etiladigan QR plakat: /poster (bot manzili o‘zi aniqlanadi)
+function posterHtml(svg, user) {
+  return `<!DOCTYPE html><html lang="uz"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plakat</title>
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;background:#e9edf1;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#0b1117}
+.bar{position:sticky;top:0;z-index:2;padding:10px;text-align:center;background:#0b1117;color:#fff;font-size:14px}
+.bar button{border:0;border-radius:999px;padding:10px 20px;font-weight:700;font-size:15px;background:#ffb703;color:#1a1100;cursor:pointer;margin-left:8px}
+.page{width:210mm;height:297mm;margin:12px auto;background:#fff;padding:16mm 14mm;display:flex;flex-direction:column;align-items:center;text-align:center;position:relative;overflow:hidden}
+.page::before{content:"";position:absolute;left:0;right:0;top:0;height:74mm;background:linear-gradient(135deg,#ffb703,#ff8a00)}
+.hd{position:relative;color:#1a1100}
+.hd h1{font-size:46pt;margin:0;line-height:1.05;font-weight:900}
+.hd p{font-size:18pt;margin:5mm 0 0;font-weight:800}
+.qr{position:relative;margin-top:12mm;background:#fff;padding:7mm;border-radius:8mm;box-shadow:0 6mm 14mm rgba(0,0,0,.2);width:108mm}
+.qr svg{display:block;width:100%;height:auto}
+.scan{margin-top:9mm;font-size:24pt;font-weight:900}
+.user{font-size:20pt;font-weight:700;color:#555;margin-top:2mm}
+.list{margin-top:9mm;font-size:16pt;line-height:1.7;font-weight:600}
+.ru{margin-top:8mm;font-size:14pt;color:#444;max-width:150mm}
+@media print{body{background:#fff}.bar{display:none}.page{margin:0}}
+</style></head><body>
+<div class="bar">A4 plakat <button onclick="window.print()">🖨 Chop etish / PDF qilib saqlash</button></div>
+<div class="page">
+  <div class="hd"><h1>Mikroavtobus<br>qayerda?</h1><p>Farg‘ona ⇄ Quva</p></div>
+  <div class="qr">${svg}</div>
+  <div class="scan">📱 Skanerlang va ko‘ring</div>
+  <div class="user">@${user}</div>
+  <div class="list">🚐 Eng yaqin mashina xaritada<br>⏱ Necha daqiqada kelishi<br>👤 Haydovchi va baho</div>
+  <div class="ru">Где микроавтобус? Отсканируйте QR-код и смотрите на карте в реальном времени.</div>
+</div></body></html>`;
+}
+app.get("/poster", async (req, res) => {
+  if (!botUsername) return res.status(503).send("Bot manzili hali aniqlanmadi. Bir necha soniyadan keyin sahifani yangilang.");
+  try {
+    const QRCode = require("qrcode"); // package.json'da bor; o‘rnatilmagan bo‘lsa, xato xabari chiqadi
+    const svg = await QRCode.toString(`https://t.me/${botUsername}?start=qr`, { type: "svg", margin: 0, color: { dark: "#0b1117", light: "#ffffff" } });
+    res.set("Cache-Control", "no-cache").type("html").send(posterHtml(svg, botUsername));
+  } catch (e) {
+    res.status(500).send("Plakat tayyorlanmadi: " + e.message);
+  }
+});
+
 app.listen(PORT, () => console.log(`Server ${PORT}-portda ishlayapti`));
 
 // Render bepul tarifida 15 daqiqa so‘rov bo‘lmasa server uxlab qoladi.
@@ -536,13 +630,8 @@ setInterval(() => {
 // ---------------------------------------------------------------- Telegram bot
 const bot = new TelegramBot(BOT_TOKEN, { polling: true });
 
-
-bot.onText(/\/start/, (msg) => {
-  if (msg.from) touchUser(msg.from);
-
-  bot.sendMessage(
-    msg.chat.id,
-    `Assalomu alaykum! 👋
+// /start: sizning matningiz. Qo‘shimcha: manbani yozib boradi (qr, share) va "Do‘stingga yubor" tugmasi bor.
+const WELCOME = `Assalomu alaykum! 👋
 
 🚐 Dolina JAC Bot xizmatiga xush kelibsiz!
 
@@ -555,24 +644,29 @@ Endi Farg‘ona ⇄ Quva yo‘nalishida mikroavtobus kutib vaqtingizni yo‘qotm
 
 Safaringizni oldindan rejalashtiring va vaqtingizni tejang! 😊
 
-👇 Mikroavtobuslarni ko‘rish uchun quyidagi tugmani bosing:`,
-    {
-      reply_markup: {
-        inline_keyboard: [[{
-          text: "🗺️ Xaritani ochish",
-          web_app: { url: WEBAPP_URL }
-        }]],
-      },
-    }
-  );
-});
+👇 Mikroavtobuslarni ko‘rish uchun quyidagi tugmani bosing:`;
 
+bot.onText(/^\/start(?:\s+(\S+))?/, (msg, m) => {
+  if (msg.from) {
+    const r = touchUser(msg.from);
+    const src = (m && m[1] ? m[1] : "").slice(0, 20); // qr = plakatdan, share = do‘st yuborgan
+    if (src && !r.src) { r.src = src; dirty = true; }
+  }
+  const kb = [[{ text: "🗺️ Xaritani ochish", web_app: { url: WEBAPP_URL } }]];
+  if (botUsername) {
+    const link = "https://t.me/share/url?url=" + encodeURIComponent(`https://t.me/${botUsername}?start=share`) + "&text=" + encodeURIComponent("Farg‘ona–Quva mikroavtobuslari qayerda? / Где микроавтобусы Фергана–Кува?");
+    kb.push([{ text: "↗ Do‘stingga yubor / Отправить другу", url: link }]);
+  }
+  bot.sendMessage(msg.chat.id, WELCOME, { reply_markup: { inline_keyboard: kb } }).catch((e) => console.error("start:", e.message));
+});
 
 bot
   .setChatMenuButton({
     menu_button: JSON.stringify({ type: "web_app", text: "Xarita", web_app: { url: WEBAPP_URL } }),
   })
   .catch(() => {});
+
+bot.getMe().then((me) => { botUsername = me.username || ""; }).catch(() => {});
 
 bot.on("polling_error", (e) => console.error("Telegram:", e.message));
 
