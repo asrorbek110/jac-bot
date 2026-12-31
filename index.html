@@ -238,14 +238,41 @@ html,body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transpa
 #eta.pic #etaUnit{display:block;order:2;margin-top:2px;font-size:11px;font-weight:800;color:var(--muted)}
 #eta.here #etaUnit{color:var(--ok)}
 #eta:not(.here) #etaVan .hl{animation:none;opacity:0}
+
+/* til tugmasi, ulashish va taklif oynasi */
+.lg{display:flex;flex:none;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--text) 6%,transparent)}
+.lg button{border:0;background:none;color:var(--muted);font-weight:800;font-size:12px;padding:7px 10px;cursor:pointer}
+.lg button.on{background:var(--accent);color:var(--on)}
+#pill .lg button{background:none;color:var(--muted);padding:6px 9px;font-size:12px;border-radius:0}
+#pill .lg button.on{background:var(--accent);color:var(--on)}
+#lgL{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;z-index:5;animation:rise .6s .2s both}
+.links{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:6px}
+#select .links{animation:rise .6s 1.9s both}
+.lnk{border:0;background:none;color:var(--muted);font-size:13px;font-weight:700;padding:8px 10px;cursor:pointer}
+.lnk[hidden]{display:none}
+@media(max-height:700px){#select .links{display:none}}
+#fb{position:fixed;inset:0;z-index:3000;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+#fb[hidden]{display:none}
+.fbc{position:relative;width:min(100%,460px);background:var(--bg);border:1px solid var(--line);border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));animation:rise .4s cubic-bezier(.2,.9,.25,1) both}
+.fbc h3{margin:0 40px 6px 0;font-size:18px}
+#fbx{position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--muted);cursor:pointer}
+.seg{display:flex;gap:8px;margin:10px 0}
+.seg button{flex:1;padding:10px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--text);font-weight:700;cursor:pointer}
+.seg button.on{background:var(--accent);color:var(--on);border-color:transparent}
+.fbc input,.fbc textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--text) 5%,transparent);color:var(--text);padding:11px;font:inherit;margin-bottom:8px}
+.fbc textarea{resize:none}
+.cta{width:100%;padding:14px;border:0;border-radius:16px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--on);font-weight:800;font-size:16px;cursor:pointer}
+.cta:disabled{opacity:.5}
+#fbMsg{margin-top:8px;min-height:16px}
 </style>
 </head>
 <body>
 <div id="map"></div>
 
-<div id="pill" class="glass"><span class="live" title="Jonli"></span><div class="pt"><b id="pillTxt"></b><small id="pillSub"></small></div><button id="change">O‘zgartirish</button></div>
+<div id="pill" class="glass"><span class="live" title="Jonli"></span><div class="pt"><b id="pillTxt"></b><small id="pillSub"></small></div><div class="lg"><button data-l="uz">UZ</button><button data-l="ru">RU</button></div><button id="change">O‘zgartirish</button></div>
 
 <section id="select">
+  <div class="lg" id="lgL"><button data-l="uz">UZ</button><button data-l="ru">RU</button></div>
   <div id="stage">
     <h1 id="title"><span class="w" data-o="0">Farg‘ona</span><span class="sw">⇄</span><span class="w acc" data-o="9">Quva</span></h1>
     <p id="tag">Eng yaqin mikroavtobus qayerda? Real vaqtda ko‘ring</p>
@@ -260,6 +287,7 @@ html,body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transpa
   <p id="pick">Yo‘nalishni tanlang</p>
   <button class="dir" data-t="FQ"><span class="ft"><b>Farg‘ona</b><small>vokzal</small></span><span class="arrow"></span><span class="ft r"><b>Quva</b><small>markaz</small></span></button>
   <button class="dir" data-t="QF"><span class="ft"><b>Quva</b><small>markaz</small></span><span class="arrow"></span><span class="ft r"><b>Farg‘ona</b><small>vokzal</small></span></button>
+  <div class="links"><button class="lnk" data-act="share" hidden></button><button class="lnk" data-act="fb"></button></div>
 </section>
 
 <section id="sheet" class="glass">
@@ -279,8 +307,20 @@ html,body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transpa
     </div>
     <a class="btn" id="callBig" href="#" hidden>📞 Qo‘ng‘iroq qilish</a>
   </div>
-  <div id="more"><h3>Boshqa mashinalar</h3><div id="list"></div></div>
+  <div id="more"><h3>Boshqa mashinalar</h3><div id="list"></div><div class="links"><button class="lnk" data-act="share" hidden></button><button class="lnk" data-act="fb"></button></div></div>
 </section>
+
+<div id="fb" hidden>
+  <div class="fbc">
+    <button id="fbx" aria-label="close">✕</button>
+    <h3 id="fbTitle"></h3>
+    <div class="seg"><button data-k="complaint" class="on"></button><button data-k="idea"></button></div>
+    <input id="fbPlate" maxlength="20" autocomplete="off">
+    <textarea id="fbText" maxlength="600" rows="4"></textarea>
+    <button id="fbSend" class="cta"></button>
+    <div class="sub" id="fbMsg"></div>
+  </div>
+</div>
 
 <script>
 const tg = window.Telegram && Telegram.WebApp;
@@ -288,6 +328,62 @@ if (tg) { tg.ready(); tg.expand(); if (tg.colorScheme) document.documentElement.
 const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ====== Tillar (UZ / RU) ======
+const I18N = {
+  uz: {
+    tag: "Eng yaqin mikroavtobus qayerda? Real vaqtda ko‘ring", f1: "📍 Jonli xarita", f2: "⏱ Daqiqalar", f3: "⭐ Baholar", pick: "Yo‘nalishni tanlang",
+    change: "O‘zgartirish", searching: "Qidirilmoqda…", nearest: "Eng yaqin mikroavtobus", none: "Hozircha mashina yo‘q",
+    noneSub: (n) => `${n} tomon yo‘lda mikroavtobus topilmadi`, live: (n) => `${n} ta mashina yo‘lda`,
+    you: "Siz", toYou: "Sizga", atYou: "Sizning yoningizda", now: "Hozir", hereUnit: "shu yerda",
+    stands: (at) => `${at} turibdi`, arrives: (to) => `${to} keladi`, staleUnit: "signal yo‘q", staleCap: (m) => `Signal ${m} daqiqa oldin uzilgan`,
+    waitUnit: "turibdi", waitExtra: "jo‘nash vaqti noma’lum", goingUnit: "ketyapti", going: (x) => `${x} tomon ketyapti`,
+    minUnit: "daqiqa", hm: (h, m) => `${h}s ${m}d`, kmh: "km/soat", m: "m", km: "km",
+    avgNone: "Hali baholanmagan", avgTxt: (a, n) => `★ ${a} · ${n} ta baho`, rateAsk: "Haydovchini baholang", callBig: "📞 Qo‘ng‘iroq qilish",
+    more: "Boshqa mashinalar", noOther: "Boshqa mashina yo‘q", rowNow: "Hozir", rowMin: (m) => `${m} daq`, rowWait: "Turibdi", rowStale: "Signal yo‘q",
+    tipHere: "Shu yerda", tipMin: (m) => `${m} daq`,
+    rateTg: "Baholash faqat Telegram ichida ishlaydi", rateOk: "Rahmat! Bahoyingiz qabul qilindi ✅", rateErr: "Xatolik, qayta urinib ko‘ring",
+    share: "↗ Do‘stingga yubor", shareText: "Farg‘ona–Quva mikroavtobuslari qayerda? Xaritada ko‘ring:", fb: "💬 Taklif / shikoyat",
+    fbTitle: "Taklif yoki shikoyat", fbComplaint: "Shikoyat", fbIdea: "Taklif", fbPlate: "Mashina raqami (ixtiyoriy)", fbText: "Fikringizni yozing…",
+    fbSend: "Yuborish", fbThanks: "Rahmat! Xabaringiz adminlarga yuborildi ✅", fbErr: "Yuborilmadi, qayta urinib ko‘ring",
+    fbTg: "Faqat Telegram ichida ishlaydi", fbShort: "Kamida 5 ta belgi yozing",
+  },
+  ru: {
+    tag: "Где ближайший микроавтобус? Смотрите в реальном времени", f1: "📍 Живая карта", f2: "⏱ Минуты", f3: "⭐ Оценки", pick: "Выберите направление",
+    change: "Изменить", searching: "Ищем…", nearest: "Ближайший микроавтобус", none: "Пока нет машин",
+    noneSub: (n) => `В сторону ${n} сейчас нет микроавтобусов`, live: (n) => `В пути: ${n}`,
+    you: "Вы", toYou: "к вам", atYou: "рядом с вами", now: "Сейчас", hereUnit: "здесь",
+    stands: (at) => `Стоит ${at}`, arrives: (to) => `Приедет ${to}`, staleUnit: "нет сигнала", staleCap: (m) => `Сигнал пропал ${m} мин назад`,
+    waitUnit: "стоит", waitExtra: "время отправления неизвестно", goingUnit: "едет", going: (x) => `Едет в ${x}`,
+    minUnit: "минут", hm: (h, m) => `${h}ч ${m}м`, kmh: "км/ч", m: "м", km: "км",
+    avgNone: "Пока без оценок", avgTxt: (a, n) => `★ ${a} · оценок: ${n}`, rateAsk: "Оцените водителя", callBig: "📞 Позвонить",
+    more: "Другие машины", noOther: "Других машин нет", rowNow: "Сейчас", rowMin: (m) => `${m} мин`, rowWait: "Стоит", rowStale: "Нет сигнала",
+    tipHere: "Здесь", tipMin: (m) => `${m} мин`,
+    rateTg: "Оценка работает только внутри Telegram", rateOk: "Спасибо! Ваша оценка принята ✅", rateErr: "Ошибка, попробуйте ещё раз",
+    share: "↗ Отправить другу", shareText: "Где микроавтобусы Фергана–Кува? Смотрите на карте:", fb: "💬 Отзыв / жалоба",
+    fbTitle: "Отзыв или жалоба", fbComplaint: "Жалоба", fbIdea: "Предложение", fbPlate: "Номер машины (необязательно)", fbText: "Напишите ваше сообщение…",
+    fbSend: "Отправить", fbThanks: "Спасибо! Сообщение отправлено администраторам ✅", fbErr: "Не отправлено, попробуйте ещё раз",
+    fbTg: "Работает только внутри Telegram", fbShort: "Напишите не менее 5 символов",
+  },
+};
+// Joy nomlari: to = "-ga", at = "-da" shakli; ru: to/at/toward/gen — rus tilidagi tegishli shakllar
+const PL = {
+  uz: {
+    F: { name: "Farg‘ona", sub: "vokzal", stop: "Farg‘ona vokzali", to: "Farg‘ona vokzaliga", at: "Farg‘ona vokzalida", toward: "Farg‘ona", gen: "Farg‘ona" },
+    Q: { name: "Quva", sub: "markaz", stop: "Quva markazi", to: "Quva markaziga", at: "Quva markazida", toward: "Quva", gen: "Quva" },
+  },
+  ru: {
+    F: { name: "Фергана", sub: "вокзал", stop: "Вокзал Фергана", to: "на вокзал Фергана", at: "на вокзале Фергана", toward: "Фергану", gen: "Ферганы" },
+    Q: { name: "Кува", sub: "центр", stop: "Центр Кувы", to: "в центр Кувы", at: "в центре Кувы", toward: "Куву", gen: "Кувы" },
+  },
+};
+let LANG = "";
+try { LANG = localStorage.getItem("lang") || ""; } catch (e) {}
+if (LANG !== "uz" && LANG !== "ru") LANG = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code === "ru" ? "ru" : "uz";
+const T = (k, ...a) => { const v = I18N[LANG][k]; return typeof v === "function" ? v(...a) : v; };
+const P = (c) => PL[LANG][c];
+const okey = () => (trip === "FQ" ? "F" : "Q");
+const routeText = () => P(okey()).name + " → " + P(okey() === "F" ? "Q" : "F").name;
 
 // Shahar siluetlari (orqa fon bezagi)
 const SKY = `<svg viewBox="0 0 400 84" preserveAspectRatio="none"><path d="M0 84V58H22V40H40V60H54V30H74V56H90V44H114V62H132V36H148V22Q156 6 164 22V36H178V58H198V46H220V64H236V50H256V68H270V38H288V54H306V42H330V62H346V48H372V58H400V84Z"/></svg>`;
@@ -309,18 +405,17 @@ function hav(a, b, c, d) {
   return 12742 * Math.asin(Math.sqrt(x));
 }
 function target() {
-  const o = org();
-  const label = o.stop || o.name;
-  if (me && hav(me.lat, me.lon, o.lat, o.lon) < 15) return { lat: me.lat, lon: me.lon, label: "Siz", to: "Sizga", at: "Sizning yoningizda" };
-  return { lat: o.lat, lon: o.lon, label, to: label + "ga", at: label + "da" };
+  const o = org(), p = P(okey());
+  if (me && hav(me.lat, me.lon, o.lat, o.lon) < 15) return { lat: me.lat, lon: me.lon, label: T("you"), to: T("toYou"), at: T("atYou") };
+  return { lat: o.lat, lon: o.lon, label: p.stop, to: p.to, at: p.at };
 }
 function eta(b, t) {
   const air = hav(b.lat, b.lon, t.lat, t.lon);
   const dF = hav(b.lat, b.lon, CITIES.F.lat, CITIES.F.lon), dQ = hav(b.lat, b.lon, CITIES.Q.lat, CITIES.Q.lon);
-  const place = (dF < dQ ? CITIES.F.stop : CITIES.Q.stop) + "da";
+  const pk = dF < dQ ? "F" : "Q";
   if (b.age > 180) return { state: "stale", km: air };                              // signal uzilgan
   if (b.speed < 5 && air < 0.3) return { state: "here", min: 0, km: air };         // aynan shu yerda turibdi
-  if (b.speed < 5 && Math.min(dF, dQ) < 1.5) return { state: "wait", km: air, place }; // terminalda kutib turibdi
+  if (b.speed < 5 && Math.min(dF, dQ) < 1.5) return { state: "wait", km: air, pk }; // terminalda kutib turibdi
   const c = etaCache[b.id];
   const ratio = c && Date.now() - c.t < 300000 ? c.ratio : 1.25;                   // yo‘l masofasi / to‘g‘ri chiziq
   const km = air * ratio;
@@ -448,10 +543,10 @@ function setNum(v) {
   const s = (t) => { const k = Math.min(1, (t - t0) / 700); el.textContent = Math.round(from + (v - from) * (1 - (1 - k) ** 3)); if (k < 1) el._r = requestAnimationFrame(s); };
   el._r = requestAnimationFrame(s);
 }
-const fmtKm = (k) => (k < 1 ? `${Math.round(k * 100) * 10} m` : `${k.toFixed(1)} km`);
+const fmtKm = (k) => (k < 1 ? `${Math.round(k * 100) * 10} ${T("m")}` : `${k.toFixed(1)} ${T("km")}`);
 
 const rank = (e) => (e.state === "here" ? 0 : e.state === "move" ? e.min : 1000 + e.km);
-const rowLabel = (e) => ({ here: "Hozir", move: e.min + " daq", wait: "Turibdi", stale: "Signal yo‘q" })[e.state];
+const rowLabel = (e) => ({ here: T("rowNow"), move: T("rowMin", e.min), wait: T("rowWait"), stale: T("rowStale") })[e.state];
 
 function plateParts(p) {
   const s = String(p).toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -476,8 +571,8 @@ function render() {
   const list = all.filter(qualifies).map((b) => ({ b, e: eta(b, t) })).sort((x, y) => rank(x.e) - rank(y.e));
   let first = list[0];
   if (selectedId) { const sb = all.find((x) => x.id === selectedId); first = { b: sb, e: eta(sb, t) }; }
-  $("pillSub").textContent = list.length ? `${list.length} ta mashina yo‘lda` : "Hozircha mashina yo‘q";
-  const nlabel = first ? (first.e.state === "here" ? "Shu yerda" : first.e.state === "move" && qualifies(first.b) ? first.e.min + " daq" : "") : "";
+  $("pillSub").textContent = list.length ? T("live", list.length) : T("none");
+  const nlabel = first ? (first.e.state === "here" ? T("tipHere") : first.e.state === "move" && qualifies(first.b) ? T("tipMin", first.e.min) : "") : "";
   syncMarkers(all, first && first.b.id, new Set(list.map((x) => x.b.id)), nlabel);
 
   if (!tgtMk) tgtMk = L.marker([t.lat, t.lon], { icon: L.divIcon({ className: "", html: '<div class="tgt"></div>', iconSize: [20, 20], iconAnchor: [10, 10] }), interactive: false }).addTo(map).bindTooltip(t.label, { permanent: true, direction: "top", offset: [0, -10] });
@@ -487,8 +582,8 @@ function render() {
   $("sheet").classList.toggle("sel", !!selectedId);
   $("hero").classList.toggle("none", !first);
   if (!first) {
-    setNum("–"); $("etaUnit").textContent = ""; $("cap").textContent = "Eng yaqin mikroavtobus";
-    setPlate("Hozircha mashina yo‘q", false); $("sub").textContent = `${org().name} tomon yo‘lda mikroavtobus topilmadi`; $("call").hidden = true;
+    setNum("–"); $("etaUnit").textContent = ""; $("cap").textContent = T("nearest");
+    setPlate(T("none"), false); $("sub").textContent = T("noneSub", P(okey()).gen); $("call").hidden = true;
     clearRoute(); $("list").innerHTML = ""; $("driver").hidden = true; $("eta").classList.remove("here", "pic"); $("eta").style.width = $("eta").style.maxWidth = ""; $("track").hidden = true;
     return;
   }
@@ -500,21 +595,21 @@ function render() {
   $("eta").classList.toggle("pic", pic);
   $("eta").style.width = $("eta").style.maxWidth = pic ? "88px" : ""; // rasm butun panelni qoplab olmasligi uchun (qo‘shimcha himoya) // shu yerda turgan mashina: raqam o‘rniga rasm, faralar miltillaydi
   let extra = "";
-  if (e.state === "here") { setNum("Hozir"); unit.textContent = "shu yerda"; cap.textContent = `${t.at} turibdi`; }
-  else if (e.state === "stale") { setNum("–"); unit.textContent = "signal yo‘q"; cap.textContent = `Signal ${Math.max(1, Math.round(b.age / 60))} daqiqa oldin uzilgan`; }
-  else if (e.state === "wait") { setNum("–"); unit.textContent = "turibdi"; cap.textContent = `${e.place} turibdi`; extra = "jo‘nash vaqti noma’lum"; }
-  else if (!comes) { setNum("–"); unit.textContent = "ketyapti"; cap.textContent = `${CITIES[b.dir === "toQ" ? "Q" : "F"].name} tomon ketyapti`; }
+  if (e.state === "here") { setNum(T("now")); unit.textContent = T("hereUnit"); cap.textContent = T("stands", t.at); }
+  else if (e.state === "stale") { setNum("–"); unit.textContent = T("staleUnit"); cap.textContent = T("staleCap", Math.max(1, Math.round(b.age / 60))); }
+  else if (e.state === "wait") { setNum("–"); unit.textContent = T("waitUnit"); cap.textContent = T("stands", P(e.pk).at); extra = T("waitExtra"); }
+  else if (!comes) { setNum("–"); unit.textContent = T("goingUnit"); cap.textContent = T("going", P(b.dir === "toQ" ? "Q" : "F").toward); }
   else {
-    cap.textContent = `${t.to} keladi`;
-    if (e.min >= 60) { setNum(`${Math.floor(e.min / 60)}s ${e.min % 60}d`); unit.textContent = ""; }
-    else { setNum(e.min); unit.textContent = "daqiqa"; }
+    cap.textContent = T("arrives", t.to);
+    if (e.min >= 60) { setNum(T("hm", Math.floor(e.min / 60), e.min % 60)); unit.textContent = ""; }
+    else { setNum(e.min); unit.textContent = T("minUnit"); }
   }
   const showKm = e.state === "move";
   const g = b.rating || { avg: 0, n: 0 };
   setPlate(b.plate, true);
   $("driver").hidden = !b.driver;
   $("driver").textContent = "👤 " + b.driver + (g.n ? `   ★ ${g.avg.toFixed(1)}` : "");
-  $("sub").textContent = [showKm ? fmtKm(e.km) : "", b.speed >= 5 ? Math.round(b.speed) + " km/soat" : "", extra].filter(Boolean).join(" · ");
+  $("sub").textContent = [showKm ? fmtKm(e.km) : "", b.speed >= 5 ? Math.round(b.speed) + " " + T("kmh") : "", extra].filter(Boolean).join(" · ");
   const prog = e.state === "here" ? 1 : e.state === "move" && comes ? Math.max(0.05, 1 - Math.min(e.km, 20) / 20) : null;
   $("track").hidden = prog == null;
   if (prog != null) { $("track").firstElementChild.style.width = prog * 100 + "%"; $("track").lastElementChild.style.left = prog * 100 + "%"; }
@@ -522,12 +617,12 @@ function render() {
   call.hidden = !b.phone; if (b.phone) call.href = "tel:" + b.phone;
   $("callBig").hidden = !b.phone; if (b.phone) $("callBig").href = "tel:" + b.phone;
   $("rateBox").hidden = !b.driver;
-  $("avg").textContent = g.n ? `★ ${g.avg.toFixed(1)} · ${g.n} ta baho` : "Hali baholanmagan";
+  $("avg").textContent = g.n ? T("avgTxt", g.avg.toFixed(1), g.n) : T("avgNone");
   paintStars(myRating(b.plate));
 
   $("list").innerHTML = list.filter((x) => x.b.id !== b.id).map(({ b, e }) =>
-    `<div class="row" data-id="${b.id}"><div class="m">${rowLabel(e)}</div><div class="t"><div style="font-weight:700">${esc(b.plate)}</div><div class="sub">${esc([b.driver, e.state === "move" ? fmtKm(e.km) : e.place || ""].filter(Boolean).join(" · "))}</div></div></div>`
-  ).join("") || '<div class="sub" style="padding:8px 6px">Boshqa mashina yo‘q</div>';
+    `<div class="row" data-id="${b.id}"><div class="m">${rowLabel(e)}</div><div class="t"><div style="font-weight:700">${esc(b.plate)}</div><div class="sub">${esc([b.driver, e.state === "move" ? fmtKm(e.km) : e.pk ? P(e.pk).at : ""].filter(Boolean).join(" · "))}</div></div></div>`
+  ).join("") || `<div class="sub" style="padding:8px 6px">${T("noOther")}</div>`;
   document.querySelectorAll(".row").forEach((r) => (r.onclick = () => selectBus(+r.dataset.id)));
 
   if (comes && e.state === "move") drawRoute(b, t); else clearRoute();
@@ -553,16 +648,16 @@ function paintStars(n) { document.querySelectorAll("#stars button").forEach((s) 
 async function rate(s) {
   const b = buses.find((x) => x.id === selectedId);
   if (!b) return;
-  if (!tg || !tg.initData) { $("rateMsg").textContent = "Baholash faqat Telegram ichida ishlaydi"; return; }
+  if (!tg || !tg.initData) { $("rateMsg").textContent = T("rateTg"); return; }
   paintStars(s);
   try {
     const r = await fetch("/api/rate", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body: JSON.stringify({ plate: b.plate, stars: s }) });
     if (!r.ok) throw new Error();
     b.rating = await r.json();
     try { localStorage.setItem("r:" + b.plate, s); } catch (e) {}
-    $("rateMsg").textContent = "Rahmat! Bahoyingiz qabul qilindi ✅"; hap("success");
+    $("rateMsg").textContent = T("rateOk"); hap("success");
     render();
-  } catch (e) { $("rateMsg").textContent = "Xatolik, qayta urinib ko‘ring"; paintStars(myRating(b.plate)); }
+  } catch (e) { $("rateMsg").textContent = T("rateErr"); paintStars(myRating(b.plate)); }
 }
 document.querySelectorAll("#stars button").forEach((s) => (s.onclick = () => rate(+s.dataset.s)));
 
@@ -580,7 +675,7 @@ function startGeo() {
 function choose(t) {
   hap("medium");
   selectedId = null; trip = t; track(t); etaCache = {}; lastOsrm = 0; fitted = false; clearRoute();
-  $("pillTxt").textContent = `${CITIES[t === "FQ" ? "F" : "Q"].name} → ${CITIES[t === "FQ" ? "Q" : "F"].name}`;
+  $("pillTxt").textContent = routeText();
   $("select").classList.add("hide"); $("pill").classList.add("show"); $("sheet").classList.add("show");
   const o = org(); map.flyTo([o.lat, o.lon], 12, { duration: 1.4 });
   startGeo();
@@ -594,10 +689,96 @@ function back() {
   map.flyTo([40.45, 71.93], 10, { duration: 1.2 }); render();
 }
 
-document.querySelectorAll("#title .w").forEach((w) => {
-  const o = +w.dataset.o, t = w.textContent; w.textContent = "";
-  [...t].forEach((c, i) => { const s = document.createElement("span"); s.className = "ch"; s.style.setProperty("--i", o + i); s.textContent = c; w.appendChild(s); });
+
+// ====== Tilni qo‘llash ======
+const dirHtml = (a, b) => `<span class="ft"><b>${P(a).name}</b><small>${P(a).sub}</small></span><span class="arrow"></span><span class="ft r"><b>${P(b).name}</b><small>${P(b).sub}</small></span>`;
+function buildTitle() {
+  const ws = document.querySelectorAll("#title .w");
+  ws[0].textContent = P("F").name;
+  ws[1].textContent = P("Q").name;
+  ws[0].dataset.o = 0; ws[1].dataset.o = [...ws[0].textContent].length + 1;
+  ws.forEach((w) => {
+    const o = +w.dataset.o, t = w.textContent; w.textContent = "";
+    [...t].forEach((c, i) => { const s = document.createElement("span"); s.className = "ch"; s.style.setProperty("--i", o + i); s.textContent = c; w.appendChild(s); });
+  });
+}
+function applyLang() {
+  document.documentElement.lang = LANG;
+  buildTitle();
+  $("tag").textContent = T("tag");
+  const f = document.querySelectorAll(".feat span"); f[0].textContent = T("f1"); f[1].textContent = T("f2"); f[2].textContent = T("f3");
+  $("pick").textContent = T("pick");
+  document.querySelector('.dir[data-t="FQ"]').innerHTML = dirHtml("F", "Q");
+  document.querySelector('.dir[data-t="QF"]').innerHTML = dirHtml("Q", "F");
+  $("change").textContent = T("change");
+  $("callBig").textContent = T("callBig");
+  document.querySelector("#rateBox .rrow .sub").textContent = T("rateAsk");
+  document.querySelector("#more h3").textContent = T("more");
+  document.querySelectorAll('.lnk[data-act="share"]').forEach((b) => (b.textContent = T("share")));
+  document.querySelectorAll('.lnk[data-act="fb"]').forEach((b) => (b.textContent = T("fb")));
+  $("fbTitle").textContent = T("fbTitle");
+  const sg = document.querySelectorAll(".seg button"); sg[0].textContent = T("fbComplaint"); sg[1].textContent = T("fbIdea");
+  $("fbPlate").placeholder = T("fbPlate"); $("fbText").placeholder = T("fbText"); $("fbSend").textContent = T("fbSend");
+  document.querySelectorAll(".lg button").forEach((b) => b.classList.toggle("on", b.dataset.l === LANG));
+  if (trip) $("pillTxt").textContent = routeText(); else setPlate(T("searching"), false);
+  render();
+}
+document.querySelectorAll(".lg button").forEach((b) => (b.onclick = () => {
+  if (b.dataset.l === LANG) return;
+  LANG = b.dataset.l;
+  try { localStorage.setItem("lang", LANG); } catch (e) {}
+  hap();
+  applyLang();
+}));
+
+// ====== Do‘stingga yubor ======
+let BOT = "";
+function share() {
+  if (!BOT) return;
+  const url = `https://t.me/${BOT}?start=share`;
+  const link = "https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(T("shareText"));
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(link); else window.open(link, "_blank");
+}
+fetch("/api/config").then((r) => r.json()).then((j) => {
+  BOT = j.bot || "";
+  document.querySelectorAll('.lnk[data-act="share"]').forEach((b) => (b.hidden = !BOT));
+}).catch(() => {});
+
+// ====== Taklif va shikoyat ======
+let fbKind = "complaint";
+function fbOpen() {
+  const b = buses.find((x) => x.id === selectedId);
+  $("fbPlate").value = b ? b.plate : "";
+  $("fbMsg").textContent = "";
+  $("fb").hidden = false;
+  hap();
+}
+document.querySelectorAll(".seg button").forEach((s) => (s.onclick = () => {
+  fbKind = s.dataset.k;
+  document.querySelectorAll(".seg button").forEach((x) => x.classList.toggle("on", x === s));
+}));
+$("fbx").onclick = () => ($("fb").hidden = true);
+$("fb").onclick = (e) => { if (e.target === $("fb")) $("fb").hidden = true; };
+$("fbSend").onclick = async () => {
+  const text = $("fbText").value.trim();
+  if (text.length < 5) { $("fbMsg").textContent = T("fbShort"); return; }
+  if (!tg || !tg.initData) { $("fbMsg").textContent = T("fbTg"); return; }
+  $("fbSend").disabled = true;
+  try {
+    const r = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData }, body: JSON.stringify({ type: fbKind, text, plate: $("fbPlate").value.trim() }) });
+    if (!r.ok) throw new Error();
+    $("fbText").value = ""; $("fbMsg").textContent = T("fbThanks"); hap("success");
+    setTimeout(() => { $("fb").hidden = true; }, 1400);
+  } catch (e) { $("fbMsg").textContent = T("fbErr"); }
+  $("fbSend").disabled = false;
+};
+document.addEventListener("click", (e) => {
+  const a = e.target.closest && e.target.closest(".lnk");
+  if (!a) return;
+  if (a.dataset.act === "share") share(); else fbOpen();
 });
+applyLang();
+
 let leaving = false;
 document.querySelectorAll(".dir").forEach((b) => (b.onclick = () => {
   if (leaving) return;
